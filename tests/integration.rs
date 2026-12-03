@@ -19,7 +19,7 @@ use uring_kit::engine::{Cqe, Engine, Poll};
 use uring_kit::{BufferPool, Op, Probe, Token, UringEngine, DEFAULT_BUF_SIZE};
 
 fn tok(op: Op, gen: u16) -> Token {
-    Token::new(op, 0, gen, 0)
+    Token::new(op, 0, u32::from(gen), 0)
 }
 
 fn sockpair() -> (RawFd, RawFd) {

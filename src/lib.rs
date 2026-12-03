@@ -51,7 +51,7 @@
 //!
 //! // Read into pool slot 0; the completion reports bytes read (0 = EOF).
 //! let slot = pool.take().expect("slot");
-//! let _ = engine.read(Token::new(Op::Read, slot as u32, 1, 0), fd, slot)?;
+//! let _ = engine.read(Token::new(Op::Read, u16::try_from(slot).unwrap_or(0), 1, 0), fd, slot)?;
 //! # let _ = pool; let _ = listener;
 //! # Ok(())
 //! # }

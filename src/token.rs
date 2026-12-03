@@ -1,8 +1,10 @@
 //! Completion tokens: routing CQEs back to the operation that issued them.
 //!
-//! Layout (64 bits): `[ op: 8 | generation: 16 | slot: 24 | aux: 16 ]`.
-//! The 16-bit generation guards against stale completions for a slot whose
-//! session was closed and its slot reused.
+//! Layout (64 bits): `[ op: 8 | generation: 24 | slot: 16 | aux: 16 ]`.
+//! The 24-bit generation guards against stale completions for a slot whose
+//! session was closed and its slot reused (16 bits wrapped after 65,536
+//! admits — a live collision risk at connection-churn scale, seen on the
+//! $12 benchmark ladder; 24 bits = 16.7M admits per wrap).
 //!
 //! Extracted from vane-core's `token.rs`; the vane-specific
 //! downstream/upstream operation split (proxy topology) was generalized to
@@ -35,19 +37,23 @@ pub struct Token(u64);
 
 impl Token {
     const OP_BITS: u64 = 8;
-    const GEN_BITS: u64 = 16;
-    const SLOT_BITS: u64 = 24;
+    const GEN_BITS: u64 = 24;
+    const SLOT_BITS: u64 = 16;
     const SLOT_SHIFT: u64 = Self::OP_BITS + Self::GEN_BITS;
     const AUX_SHIFT: u64 = Self::SLOT_SHIFT + Self::SLOT_BITS;
 
     /// Packs `op`, `slot`, `generation`, and an auxiliary value.
     #[must_use]
     #[inline]
-    pub fn new(op: Op, slot: u32, generation: u16, aux: u16) -> Self {
+    pub fn new(op: Op, slot: u16, generation: u32, aux: u16) -> Self {
         debug_assert!(slot < (1 << Self::SLOT_BITS), "slot overflows token");
+        debug_assert!(
+            u64::from(generation) < (1 << Self::GEN_BITS),
+            "generation overflows token"
+        );
         Self(
             (op as u64)
-                | (u64::from(generation) << Self::OP_BITS)
+                | ((u64::from(generation) & ((1 << Self::GEN_BITS) - 1)) << Self::OP_BITS)
                 | (u64::from(slot) << Self::SLOT_SHIFT)
                 | (u64::from(aux) << Self::AUX_SHIFT),
         )
@@ -80,15 +86,15 @@ impl Token {
     /// Decodes the session slot.
     #[must_use]
     #[inline]
-    pub fn slot(self) -> u32 {
-        ((self.0 >> Self::SLOT_SHIFT) & ((1 << Self::SLOT_BITS) - 1)) as u32
+    pub fn slot(self) -> u16 {
+        ((self.0 >> Self::SLOT_SHIFT) & ((1 << Self::SLOT_BITS) - 1)) as u16
     }
 
     /// Decodes the session generation.
     #[must_use]
     #[inline]
-    pub fn generation(self) -> u16 {
-        ((self.0 >> Self::OP_BITS) & ((1 << Self::GEN_BITS) - 1)) as u16
+    pub fn generation(self) -> u32 {
+        ((self.0 >> Self::OP_BITS) & ((1 << Self::GEN_BITS) - 1)) as u32
     }
 
     /// Decodes the auxiliary payload.
@@ -132,9 +138,9 @@ mod tests {
 
     #[test]
     fn roundtrip() {
-        let t = Token::new(Op::Read, 123_456, 0xBEEF, 7);
+        let t = Token::new(Op::Read, 45_678, 0xBEEF, 7);
         assert_eq!(t.op(), Op::Read);
-        assert_eq!(t.slot(), 123_456);
+        assert_eq!(t.slot(), 45_678);
         assert_eq!(t.generation(), 0xBEEF);
         assert_eq!(t.aux(), 7);
     }
