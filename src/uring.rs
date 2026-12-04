@@ -52,6 +52,14 @@ struct Listener {
 }
 
 /// io_uring-backed [`Engine`].
+/// Concurrent accept SQEs per listener. The drain path re-arms one
+/// accept per completion; the in-flight count converges back to this.
+/// 8 covers the $12 ladder's connection-storm reconnect rate with
+/// large margin (the accept rate scales ~8x vs single-accept re-arm).
+pub const ACCEPT_CONCURRENCY: usize = 8;
+
+/// The single-threaded io_uring engine: the SQ/CQ rings, the listener
+/// state, the accepted-connection scratch, the vectored-op parking.
 pub struct UringEngine {
     ring: io_uring::IoUring,
     /// Slot base pointers (registered as kernel fixed buffers).
@@ -310,7 +318,14 @@ impl Engine for UringEngine {
                 sa_len: Box::new(128),
             },
         );
-        self.arm_accept(bits);
+        // ACCEPT_CONCURRENCY single-shot accept SQEs in flight: the
+        // drain path re-arms one per completion, so the in-flight count
+        // converges back to N. The connection-storm accept rate scales
+        // ~N× (the $12 ladder's VU ramps reconnect-storm at scale;
+        // single-accept re-arm latency was the accept-path ceiling).
+        for _ in 0..ACCEPT_CONCURRENCY {
+            self.arm_accept(bits);
+        }
         Ok(())
     }
 

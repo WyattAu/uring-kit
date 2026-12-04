@@ -46,9 +46,9 @@ impl Token {
     #[must_use]
     #[inline]
     pub fn new(op: Op, slot: u16, generation: u32, aux: u16) -> Self {
-        debug_assert!(slot < (1 << Self::SLOT_BITS), "slot overflows token");
+        debug_assert!(u64::from(slot) < (1u64 << Self::SLOT_BITS), "slot overflows token");
         debug_assert!(
-            u64::from(generation) < (1 << Self::GEN_BITS),
+            u64::from(generation) < (1u64 << Self::GEN_BITS),
             "generation overflows token"
         );
         Self(
