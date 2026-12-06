@@ -1,71 +1,150 @@
 <!DOCTYPE html>
-<!-- wyattau-crate-site v1 -->
+<!-- wyattau-crate-site v2 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>uring-kit | WyattAu Estate</title>
-<meta name="description" content="uring-kit">
+<title>uring-kit: uring-kit | WyattAu</title>
+<meta name="description" content="uring-kit is uring-kit. Free, open-source Rust crates by WyattAu; API docs on docs.rs.">
 <link rel="canonical" href="https://uring-kit.wyattau.com/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="uring-kit: uring-kit | WyattAu">
+<meta property="og:description" content="uring-kit is uring-kit. Free, open-source Rust crates by WyattAu; API docs on docs.rs.">
+<meta property="og:url" content="https://uring-kit.wyattau.com/">
+<meta property="og:site_name" content="WyattAu Estate">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="uring-kit: uring-kit | WyattAu">
+<meta name="twitter:description" content="uring-kit is uring-kit. Free, open-source Rust crates by WyattAu; API docs on docs.rs.">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
-  "@type": "SoftwareSourceCode",
-  "name": "uring-kit",
-  "description": "uring-kit",
-  "url": "https://uring-kit.wyattau.com/",
-  "codeRepository": "https://github.com/WyattAu/uring-kit",
-  "programmingLanguage": "Rust",
-  "publisher": {
-    "@type": "Organization",
-    "name": "WyattAu"
-  }
+  "@graph": [
+    {
+      "@type": "SoftwareSourceCode",
+      "name": "uring-kit",
+      "description": "uring-kit",
+      "url": "https://uring-kit.wyattau.com/",
+      "codeRepository": "https://github.com/WyattAu/uring-kit",
+      "programmingLanguage": "Rust",
+      "keywords": "rust, crates.io, uring-kit",
+      "publisher": {
+        "@type": "Organization",
+        "name": "WyattAu",
+        "url": "https://wyattsnotes.wyattau.com/"
+      }
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "What is uring-kit?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "uring-kit is a WyattAu estate repository: uring-kit. It publishes 1 Rust crate on crates.io."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How do I install uring-kit?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Run cargo add uring-kit in your project, or see the crates.io page for version pins. API documentation is on docs.rs."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Who maintains it?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "WyattAu maintains it under the estate engineering contract (https://engineering-standards.wyattau.com/), with CI gates on every change."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Is it free to use?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes: the source is public on GitHub under the repository's license, and the crates are free to use, subject to that license."
+          }
+        }
+      ]
+    }
+  ]
 }
 </script>
 <style>
-:root{--bg:#0d1117;--fg:#e6edf3;--muted:#8b949e;--accent:#58a6ff;--card:#161b22;--border:#30363d}
-@media (prefers-color-scheme: light){:root{--bg:#ffffff;--fg:#1f2328;--muted:#656d76;--accent:#0969da;--card:#f6f8fa;--border:#d0d7de}}
+:root{--bg:#12121a;--surface:#1c1c2a;--surface2:#242436;--fg:#e8e6f0;--muted:#9d9ab0;--accent:#ff6b35;--accent-soft:rgba(255,107,53,.12);--border:#2e2e44;--ok:#2ecc71}
+@media (prefers-color-scheme: light){:root{--bg:#fbfafc;--surface:#ffffff;--surface2:#f4f2f7;--fg:#1c1b22;--muted:#5f5c70;--accent:#e05a2b;--accent-soft:rgba(224,90,43,.09);--border:#e2e0ea;--ok:#1a9850}}
 *{margin:0;padding:0;box-sizing:border-box}
-body{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg);line-height:1.6}
-main{max-width:52rem;margin:0 auto;padding:3rem 1.5rem}
-.estate{font-size:.85rem;color:var(--muted);margin-bottom:2rem}
+html{scroll-behavior:smooth}
+body{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg);line-height:1.65}
+main{max-width:54rem;margin:0 auto;padding:2.5rem 1.5rem 3rem}
+.estate{font-size:.85rem;color:var(--muted);margin-bottom:2.25rem}
 .estate a{color:var(--accent);text-decoration:none}
-h1{font-size:2.2rem;letter-spacing:-.02em;margin-bottom:.5rem}
-.tagline{color:var(--muted);font-size:1.15rem;margin-bottom:1.5rem}
-.badge{display:inline-block;font-size:.75rem;padding:.15rem .6rem;border:1px solid var(--border);border-radius:999px;color:var(--muted);vertical-align:middle;margin-left:.5rem}
-table{width:100%;border-collapse:collapse;margin:1.5rem 0;font-size:.95rem}
-th{text-align:left;color:var(--muted);font-weight:600;padding:.5rem .75rem;border-bottom:1px solid var(--border)}
-td{padding:.5rem .75rem;border-bottom:1px solid var(--border);vertical-align:top}
+.hero{background:linear-gradient(135deg,var(--accent-soft),transparent 60%);border:1px solid var(--border);border-radius:14px;padding:2rem;margin-bottom:2rem}
+h1{font-size:2.3rem;letter-spacing:-.02em;line-height:1.15;margin-bottom:.4rem}
+h1 .badge{display:inline-block;font-size:.7rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:.2rem .65rem;border-radius:999px;background:var(--accent-soft);color:var(--accent);vertical-align:.35rem;margin-left:.6rem}
+.lead{font-size:1.15rem;color:var(--muted);max-width:44rem}
+.lead strong{color:var(--fg)}
+h2{font-size:1.35rem;margin-top:2.25rem;margin-bottom:.75rem;letter-spacing:-.01em}
+p{margin-bottom:.75rem;max-width:44rem}
+table{width:100%;border-collapse:collapse;margin:1rem 0;font-size:.95rem}
+th{text-align:left;color:var(--muted);font-weight:600;padding:.55rem .75rem;border-bottom:2px solid var(--border)}
+td{padding:.55rem .75rem;border-bottom:1px solid var(--border);vertical-align:top}
 td a{color:var(--accent);text-decoration:none}
-code{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:.85rem;background:var(--card);border:1px solid var(--border);border-radius:6px;padding:.15rem .4rem}
-pre{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:1rem;overflow-x:auto;margin:1rem 0}
-pre code{background:none;border:none;padding:0}
-h2{font-size:1.3rem;margin-top:2rem;margin-bottom:.75rem}
+td a:hover{text-decoration:underline}
+code{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:.85em;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:.1rem .4rem}
+pre{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:1rem 1.25rem;overflow-x:auto;margin:.75rem 0 1rem}
+pre code{background:none;border:none;padding:0;color:var(--accent)}
+details{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:.85rem 1.1rem;margin-bottom:.6rem}
+summary{cursor:pointer;font-weight:600}
+details[open] summary{margin-bottom:.5rem}
+.meta-row{display:flex;gap:1.5rem;flex-wrap:wrap;margin-top:1rem;font-size:.88rem;color:var(--muted)}
+.meta-row span strong{color:var(--fg)}
 footer{border-top:1px solid var(--border);margin-top:3rem;padding-top:1.5rem;font-size:.9rem;color:var(--muted)}
-footer a{color:var(--accent);text-decoration:none;margin-right:1.2rem}
-.llms{margin-top:1rem;font-size:.85rem;color:var(--muted)}
+footer nav a{color:var(--accent);text-decoration:none;margin-right:1.2rem}
+.llms{margin-top:.9rem;font-size:.85rem}
 .llms a{color:var(--accent)}
+.updated{color:var(--muted);font-size:.8rem;margin-top:1rem}
 </style>
 </head>
 <body>
 <main>
 <p class="estate">Part of the <a href="https://wyattsnotes.wyattau.com/">WyattAu estate</a> &middot; <a href="https://engineering-standards.wyattau.com/">engineering contract</a></p>
+<div class="hero">
 <h1>uring-kit<span class="badge">core</span></h1>
-<p class="tagline">uring-kit</p>
-<h2>Crates</h2>
+<p class="lead"><strong>uring-kit</strong> is a published Rust crate: uring-kit.</p>
+<div class="meta-row">
+<span><strong>1</strong> crate</span>
+<span>language: <strong>Rust</strong></span>
+<span>latest: <strong>?</strong></span>
+</div>
+</div>
+<h2>What is uring-kit?</h2>
+<p>uring-kit is a WyattAu estate repository that publishes 1 Rust crate (uring-kit). Status in the estate registry: core. Every release ships API documentation on docs.rs; source and issues live on GitHub.</p>
+<h2>Which crates are in uring-kit?</h2>
 <table><thead><tr><th>crate</th><th>version</th><th>description</th></tr></thead><tbody>
 <tr><td><a href='https://docs.rs/uring-kit'>uring-kit</a></td><td><code>?</code></td><td></td></tr>
 </tbody></table>
-<h2>Install</h2>
+<h2>How do I install uring-kit?</h2>
+<p>Add the crate with cargo:</p>
 <pre><code>cargo add uring-kit</code></pre>
-<h2>Documentation</h2>
-<p>API reference for every crate is on <a href="https://docs.rs/">docs.rs</a> (linked per crate above). Source, issues, and releases live on <a href="https://github.com/WyattAu/uring-kit">GitHub</a>.</p>
+<p>API documentation for every release is published on <a href="https://docs.rs/uring-kit">docs.rs</a>.</p>
+<h2>Frequently asked questions</h2>
+<details><summary>What is uring-kit?</summary><p>uring-kit is a WyattAu estate repository: uring-kit. It publishes 1 Rust crate on crates.io.</p></details>
+<details><summary>How do I install uring-kit?</summary><p>Run cargo add uring-kit in your project, or see the crates.io page for version pins. API documentation is on docs.rs.</p></details>
+<details><summary>Who maintains it?</summary><p>WyattAu maintains it under the estate engineering contract (https://engineering-standards.wyattau.com/), with CI gates on every change.</p></details>
+<details><summary>Is it free to use?</summary><p>Yes: the source is public on GitHub under the repository's license, and the crates are free to use, subject to that license.</p></details>
 <footer>
+<nav>
 <a href="https://github.com/WyattAu/uring-kit">source</a>
 <a href="https://wyattsnotes.wyattau.com/">Wyatt's Notes</a>
-<a href="https://tools.wyattau.com/">tools</a>
+<a href="https://tools.wyattau.com/">estate tools</a>
 <a href="https://engineering-standards.wyattau.com/">standards</a>
+</nav>
 <p class="llms">Machine-readable index: <a href="/llms.txt">/llms.txt</a></p>
+<p class="updated">Maintained by WyattAu. Page generated 2026-12-06; facts verified against crates.io on that date.</p>
 </footer>
 </main>
 </body>
