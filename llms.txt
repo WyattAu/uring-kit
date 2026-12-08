@@ -1,10 +1,10 @@
 # uring-kit
 
-> . Part of the WyattAu estate: https://wyattsnotes.wyattau.com
+> Reusable io_uring socket substrate: ring lifecycle, registered buffers, zero-copy socket ops (Linux). Part of the WyattAu estate: https://wyattsnotes.wyattau.com
 
 ## Crates
 
-- [uring-kit](https://docs.rs/uring-kit): v?, 
+- [uring-kit](https://docs.rs/uring-kit): v0.1.5, Reusable io_uring socket substrate: ring lifecycle, registered buffers, zero-copy socket ops (Linux)
 
 ## Docs
 
