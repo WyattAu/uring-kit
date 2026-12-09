@@ -21,6 +21,7 @@ use std::os::fd::{IntoRawFd, RawFd};
 use std::path::Path;
 use std::time::Duration;
 
+use hash_fast::FastHashBuilder;
 use io_uring::types::{Fd, SubmitArgs, Timespec};
 
 use crate::buffer::BufferPool;
@@ -65,19 +66,19 @@ pub struct UringEngine {
     /// Slot base pointers (registered as kernel fixed buffers).
     slot_bases: Vec<*mut u8>,
     buf_size: usize,
-    listeners: HashMap<u64, Listener>,
+    listeners: HashMap<u64, Listener, FastHashBuilder>,
     /// Splice direction per token: bits -> (`from_fd`, `to_fd`).
-    splice_dirs: HashMap<u64, (RawFd, RawFd)>,
+    splice_dirs: HashMap<u64, (RawFd, RawFd), FastHashBuilder>,
     /// Completed accepts awaiting pickup: fd -> peer.
-    accepted: HashMap<RawFd, SocketAddr>,
+    accepted: HashMap<RawFd, SocketAddr, FastHashBuilder>,
     /// Owned sockaddr storage per in-flight connect (token bits -> (addr, len)).
     /// `io_uring` copies the sockaddr at SUBMISSION time, not at SQE build
     /// time — a stack-local sockaddr would dangle between `push` and
     /// `submit` (use-after-free manifesting as EAFNOSUPPORT under load).
-    connect_addrs: HashMap<u64, Box<ConnectAddr>>,
+    connect_addrs: HashMap<u64, Box<ConnectAddr>, FastHashBuilder>,
     /// Owned iovec arrays per in-flight vectored op (token bits -> iovs).
     /// Same submission-time liveness rule as the connect sockaddrs.
-    vec_iovs: HashMap<u64, Box<[libc::iovec]>>,
+    vec_iovs: HashMap<u64, Box<[libc::iovec]>, FastHashBuilder>,
 }
 
 /// Owned connect address for one in-flight `Connect` SQE.
@@ -214,11 +215,11 @@ impl UringEngine {
             ring,
             slot_bases,
             buf_size,
-            listeners: HashMap::new(),
-            splice_dirs: HashMap::new(),
-            accepted: HashMap::new(),
-            connect_addrs: HashMap::new(),
-            vec_iovs: HashMap::new(),
+            listeners: HashMap::with_hasher(FastHashBuilder),
+            splice_dirs: HashMap::with_hasher(FastHashBuilder),
+            accepted: HashMap::with_hasher(FastHashBuilder),
+            connect_addrs: HashMap::with_hasher(FastHashBuilder),
+            vec_iovs: HashMap::with_hasher(FastHashBuilder),
         })
     }
 
