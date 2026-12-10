@@ -301,6 +301,12 @@ fn engine_fakes_implement_the_trait_seam() {
         fn add_stream(&mut self, _fd: RawFd, _t: Token) -> io::Result<()> {
             Ok(())
         }
+        fn register_conn(&mut self, _slot: u32, _fd: RawFd) -> io::Result<()> {
+            Err(io::Error::new(io::ErrorKind::Unsupported, "fake engine"))
+        }
+        fn direct_files(&self) -> bool {
+            false
+        }
         fn read(&mut self, token: Token, _fd: RawFd, _slot: u32) -> io::Result<Poll> {
             Ok(Poll::Done(u32::from(token.generation())))
         }

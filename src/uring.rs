@@ -22,7 +22,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use hash_fast::FastHashBuilder;
-use io_uring::types::{Fd, SubmitArgs, Timespec};
+use io_uring::types::{Fd, Fixed, SubmitArgs, Timespec};
 
 use crate::buffer::BufferPool;
 use crate::engine::{Cqe, Engine, Poll};
@@ -42,6 +42,11 @@ pub struct UringFlags {
     /// (kernel 6.1+; requires COOP_TASKRUN). Ideal for a single-thread
     /// pass loop — no IPI wakeups at all.
     pub defer_taskrun: bool,
+    /// Registered-files table size (direct descriptors): connections are
+    /// reachable through the kernel's file table WITHOUT consuming
+    /// RLIMIT_NOFILE — the fd-wall bypass (kernel 5.19+). The table is
+    /// pointer-sized per slot; 400k slots ≈ 3MB of kernel memory.
+    pub registered_files: Option<u32>,
 }
 
 /// Listener state (accept re-arms after each connection).
@@ -61,8 +66,12 @@ pub const ACCEPT_CONCURRENCY: usize = 8;
 
 /// The single-threaded io_uring engine: the SQ/CQ rings, the listener
 /// state, the accepted-connection scratch, the vectored-op parking.
+#[allow(clippy::struct_field_names)]
 pub struct UringEngine {
     ring: io_uring::IoUring,
+    /// Direct-descriptor mode: a registered-files table is live; the
+    /// fd arguments to recv/send/close are SLOT indices into it.
+    direct_files: bool,
     /// Slot base pointers (registered as kernel fixed buffers).
     slot_bases: Vec<*mut u8>,
     buf_size: usize,
@@ -188,6 +197,16 @@ impl UringEngine {
         }
         let build = bld.build(entries);
         let ring = build?;
+        // Direct-descriptor table (kernel 5.19+): sparse registration
+        // reserves the slots without touching any fd. Failure falls back
+        // to normal-fd mode (the caller's flag ladder re-tries without).
+        let mut direct_files = false;
+        if let Some(nr) = flags.registered_files {
+            match ring.submitter().register_files_sparse(nr) {
+                Ok(()) => direct_files = true,
+                Err(e) => return Err(e),
+            }
+        }
         let (slot_bases, buf_size) = match pool {
             Some(pool) => {
                 // Base addresses only (no dereference); slots outlive the ring.
@@ -213,6 +232,7 @@ impl UringEngine {
         };
         Ok(Self {
             ring,
+            direct_files,
             slot_bases,
             buf_size,
             listeners: HashMap::with_hasher(FastHashBuilder),
@@ -289,14 +309,19 @@ impl UringEngine {
         // The box's heap address is stable while stored in `vec_iovs`
         // (insert below only moves the box handle, not its heap buffer).
         let ptr = iovs.as_ptr();
-        let entry = if is_read {
-            io_uring::opcode::Readv::new(Fd(fd), ptr, len)
+        let entry = match (is_read, self.direct_files) {
+            (true, true) => io_uring::opcode::Readv::new(Fixed(fd as u32), ptr, len)
                 .offset(0)
-                .build()
-        } else {
-            io_uring::opcode::Writev::new(Fd(fd), ptr, len)
+                .build(),
+            (true, false) => io_uring::opcode::Readv::new(Fd(fd), ptr, len)
                 .offset(0)
-                .build()
+                .build(),
+            (false, true) => io_uring::opcode::Writev::new(Fixed(fd as u32), ptr, len)
+                .offset(0)
+                .build(),
+            (false, false) => io_uring::opcode::Writev::new(Fd(fd), ptr, len)
+                .offset(0)
+                .build(),
         };
         self.vec_iovs.insert(token.bits(), iovs);
         self.push(entry, token);
@@ -331,9 +356,48 @@ impl Engine for UringEngine {
     }
 
     fn add_stream(&mut self, _fd: RawFd, _token: Token) -> io::Result<()> {
-        // Connected sockets pass per-op; IORING_REGISTER_FILES is a
-        // follow-up optimization needing stable fd slots per session.
+        // Connected sockets pass per-op; in direct-descriptor mode the
+        // registration happened via [`Engine::register_conn`] before the
+        // first op (the slot IS the fd identity from there on).
         Ok(())
+    }
+
+    /// Registers `fd` into direct-descriptor `slot` and CLOSES the
+    /// process fd — the registered table keeps the only kernel
+    /// reference, so the connection stops consuming RLIMIT_NOFILE.
+    /// All subsequent ops target `slot` ([`types::Fixed`]); the caller
+    /// uses the slot as the connection's identity (the old fd value is
+    /// meaningless after this call). Closing happens via
+    /// [`Engine::close`] on the slot (a Close op with a Fixed target
+    /// closes the file and frees the slot for reuse).
+    ///
+    /// # Errors
+    /// Registration failure (table full / kernel unsupported).
+    fn register_conn(&mut self, slot: u32, fd: RawFd) -> io::Result<()> {
+        if !self.direct_files {
+            return Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                "registered-files table not enabled",
+            ));
+        }
+        self.ring
+            .submitter()
+            .register_files_update(slot, &[fd])?;
+        // The table holds the only reference now; close(2) just frees
+        // the process-fd slot (NOFILE headroom).
+        // SAFETY: `fd` is a live descriptor the caller owns for this
+        // transition; nothing else uses it after this point.
+        let r = unsafe { libc::close(fd) };
+        if r != 0 {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(())
+    }
+
+    /// Whether direct-descriptor mode is live (ops interpret the fd
+    /// argument as a registered-slot index).
+    fn direct_files(&self) -> bool {
+        self.direct_files
     }
 
     fn read(&mut self, token: Token, fd: RawFd, slot: u32) -> io::Result<Poll> {
@@ -341,10 +405,15 @@ impl Engine for UringEngine {
         // SAFETY contract for `push`: the fixed-buffer slot is exclusively
         // owned while the op is in flight; the kernel writes the registered
         // buffer directly (bounded by the registered iovec length).
-        let entry =
+        let entry = if self.direct_files {
+            io_uring::opcode::ReadFixed::new(Fixed(fd as u32), ptr, self.buf_size as u32, slot as u16)
+                .offset(0)
+                .build()
+        } else {
             io_uring::opcode::ReadFixed::new(Fd(fd), ptr, self.buf_size as u32, slot as u16)
                 .offset(0)
-                .build();
+                .build()
+        };
         self.push(entry, token);
         Ok(Poll::Pending)
     }
@@ -363,14 +432,22 @@ impl Engine for UringEngine {
         // pointer arithmetic stays within the registered slot (offset <=
         // len <= buf_size by the pool contract).
         let entry = unsafe {
-            io_uring::opcode::WriteFixed::new(
-                Fd(fd),
-                ptr.add(offset),
-                (len - offset) as u32,
-                slot as u16,
-            )
-            .offset(0)
-            .build()
+            let w = if self.direct_files {
+                io_uring::opcode::WriteFixed::new(
+                    Fixed(fd as u32),
+                    ptr.add(offset),
+                    (len - offset) as u32,
+                    slot as u16,
+                )
+            } else {
+                io_uring::opcode::WriteFixed::new(
+                    Fd(fd),
+                    ptr.add(offset),
+                    (len - offset) as u32,
+                    slot as u16,
+                )
+            };
+            w.offset(0).build()
         };
         self.push(entry, token);
         Ok(Poll::Pending)
@@ -407,7 +484,13 @@ impl Engine for UringEngine {
     }
 
     fn close(&mut self, token: Token, fd: RawFd) -> io::Result<Poll> {
-        let entry = io_uring::opcode::Close::new(Fd(fd)).build();
+        // Direct mode: Close with a Fixed target closes the registered
+        // file AND frees the slot (the fd argument holds the slot index).
+        let entry = if self.direct_files {
+            io_uring::opcode::Close::new(Fixed(fd as u32)).build()
+        } else {
+            io_uring::opcode::Close::new(Fd(fd)).build()
+        };
         self.push(entry, token);
         Ok(Poll::Pending)
     }

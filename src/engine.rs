@@ -58,6 +58,21 @@ pub trait Engine {
     /// Backend registration failure.
     fn add_stream(&mut self, fd: RawFd, token: Token) -> io::Result<()>;
 
+    /// Registers `fd` into direct-descriptor `slot` and closes the
+    /// process fd (the kernel's registered table keeps the only
+    /// reference). All subsequent ops for this connection target the
+    /// slot; the fd value is invalid afterwards. Only live when the
+    /// engine was built with `registered_files` — check
+    /// [`Engine::direct_files`].
+    ///
+    /// # Errors
+    /// Registration failure (table full / kernel unsupported).
+    fn register_conn(&mut self, slot: u32, fd: RawFd) -> io::Result<()>;
+
+    /// Whether direct-descriptor mode is live (ops interpret fd args
+    /// as registered-slot indices).
+    fn direct_files(&self) -> bool;
+
     /// Queues one registered-buffer read into pool `slot`. The completion
     /// yields bytes read; `0` means EOF.
     ///
