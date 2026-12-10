@@ -72,6 +72,8 @@ pub struct UringEngine {
     /// Direct-descriptor mode: a registered-files table is live; the
     /// fd arguments to recv/send/close are SLOT indices into it.
     direct_files: bool,
+    /// The table size (slots) in direct mode; 0 otherwise.
+    file_table: u32,
     /// Slot base pointers (registered as kernel fixed buffers).
     slot_bases: Vec<*mut u8>,
     buf_size: usize,
@@ -201,9 +203,13 @@ impl UringEngine {
         // reserves the slots without touching any fd. Failure falls back
         // to normal-fd mode (the caller's flag ladder re-tries without).
         let mut direct_files = false;
+        let mut file_table: u32 = 0;
         if let Some(nr) = flags.registered_files {
             match ring.submitter().register_files_sparse(nr) {
-                Ok(()) => direct_files = true,
+                Ok(()) => {
+                    direct_files = true;
+                    file_table = nr;
+                }
                 Err(e) => return Err(e),
             }
         }
@@ -233,6 +239,7 @@ impl UringEngine {
         Ok(Self {
             ring,
             direct_files,
+            file_table,
             slot_bases,
             buf_size,
             listeners: HashMap::with_hasher(FastHashBuilder),
@@ -398,6 +405,12 @@ impl Engine for UringEngine {
     /// argument as a registered-slot index).
     fn direct_files(&self) -> bool {
         self.direct_files
+    }
+
+    /// The registered-files table size in direct mode (the connection
+    /// capacity ceiling); 0 in normal-fd mode.
+    fn file_table_size(&self) -> u32 {
+        self.file_table
     }
 
     fn read(&mut self, token: Token, fd: RawFd, slot: u32) -> io::Result<Poll> {

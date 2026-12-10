@@ -73,6 +73,10 @@ pub trait Engine {
     /// as registered-slot indices).
     fn direct_files(&self) -> bool;
 
+    /// The registered-files table size in direct mode (the connection
+    /// capacity ceiling); 0 in normal-fd mode.
+    fn file_table_size(&self) -> u32;
+
     /// Queues one registered-buffer read into pool `slot`. The completion
     /// yields bytes read; `0` means EOF.
     ///
