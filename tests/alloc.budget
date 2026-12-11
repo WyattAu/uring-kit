@@ -1,0 +1,6 @@
+# Allocation budgets for uring-kit hot paths (measurement standard MS-4,
+# audit 2026-12-09 wave 2). Format: name max_allocs=<n> max_live_bytes=<n>.
+# Measured on 2026-12-11: 1000 take/release cycles on a preallocated
+# 64-slot x 4096-byte pool (construction allocates the slots; the
+# free-list hot path must not).
+buffer-pool-take-release max_allocs=0 max_live_bytes=0

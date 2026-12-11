@@ -12,6 +12,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "alloc-kit"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3030b90103dc8fab0873a521e55cda5edfd2a6b570b5e2deae846f0abc1cf0a9"
+
+[[package]]
 name = "anes"
 version = "0.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -617,6 +623,7 @@ checksum = "d245f478577f809a851594d02313b640fb437e0bb33866753cff937863096954"
 name = "uring-kit"
 version = "0.1.8"
 dependencies = [
+ "alloc-kit",
  "criterion",
  "hash-fast",
  "io-uring",
