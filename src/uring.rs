@@ -526,6 +526,56 @@ impl Engine for UringEngine {
         self.push_vectored(token, fd, iovs, false)
     }
 
+    fn read_at(
+        &mut self,
+        token: Token,
+        fd: RawFd,
+        slot: u32,
+        file_offset: u64,
+    ) -> io::Result<Poll> {
+        let ptr = self.slot_ptr(slot);
+        let entry = if self.direct_files {
+            io_uring::opcode::ReadFixed::new(
+                Fixed(fd as u32),
+                ptr,
+                self.buf_size as u32,
+                slot as u16,
+            )
+            .offset(file_offset)
+            .build()
+        } else {
+            io_uring::opcode::ReadFixed::new(Fd(fd), ptr, self.buf_size as u32, slot as u16)
+                .offset(file_offset)
+                .build()
+        };
+        self.push(entry, token);
+        Ok(Poll::Pending)
+    }
+
+    fn write_at(
+        &mut self,
+        token: Token,
+        fd: RawFd,
+        slot: u32,
+        len: usize,
+        file_offset: u64,
+    ) -> io::Result<Poll> {
+        let ptr = self.slot_ptr(slot);
+        // len <= buf_size by the pool contract: the kernel reads only
+        // initialized slot bytes.
+        let entry = if self.direct_files {
+            io_uring::opcode::WriteFixed::new(Fixed(fd as u32), ptr, len as u32, slot as u16)
+                .offset(file_offset)
+                .build()
+        } else {
+            io_uring::opcode::WriteFixed::new(Fd(fd), ptr, len as u32, slot as u16)
+                .offset(file_offset)
+                .build()
+        };
+        self.push(entry, token);
+        Ok(Poll::Pending)
+    }
+
     fn close(&mut self, token: Token, fd: RawFd) -> io::Result<Poll> {
         // Direct mode: Close with a Fixed target closes the registered
         // file AND frees the slot (the fd argument holds the slot index).

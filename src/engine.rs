@@ -171,6 +171,46 @@ pub trait Engine {
     /// Submission failure.
     fn splice_pump(&mut self, a: Token, afd: RawFd, b: Token, bfd: RawFd) -> io::Result<()>;
 
+    /// Queues a positional read of pool `slot` at `file_offset`.
+    ///
+    /// Readiness engines cannot express positional IO on regular files
+    /// (always "ready", would block the thread): the default is
+    /// `Unsupported`, overridden by completion engines.
+    ///
+    /// # Errors
+    /// Submission failure, or [`std::io::ErrorKind::Unsupported`].
+    fn read_at(
+        &mut self,
+        _token: Token,
+        _fd: RawFd,
+        _slot: u32,
+        _file_offset: u64,
+    ) -> io::Result<Poll> {
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "positional reads unsupported by this engine",
+        ))
+    }
+
+    /// Queues a positional write of `slot[0..len]` at `file_offset`.
+    /// Same portability contract as [`Engine::read_at`].
+    ///
+    /// # Errors
+    /// Submission failure, or [`std::io::ErrorKind::Unsupported`].
+    fn write_at(
+        &mut self,
+        _token: Token,
+        _fd: RawFd,
+        _slot: u32,
+        _len: usize,
+        _file_offset: u64,
+    ) -> io::Result<Poll> {
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "positional writes unsupported by this engine",
+        ))
+    }
+
     /// Removes a descriptor's tracked state (before the caller closes it).
     fn remove(&mut self, fd: RawFd);
 
