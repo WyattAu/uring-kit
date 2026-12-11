@@ -30,7 +30,7 @@ use crate::splice;
 use crate::token::{Op, Token};
 
 /// Setup flags for the ring.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct UringFlags {
     /// Kernel-side submission polling (root/memlock restricted).
     pub sqpoll: bool,
@@ -47,11 +47,31 @@ pub struct UringFlags {
     /// RLIMIT_NOFILE — the fd-wall bypass (kernel 5.19+). The table is
     /// pointer-sized per slot; 400k slots ≈ 3MB of kernel memory.
     pub registered_files: Option<u32>,
+    /// Multishot accept (IORING_OP_ACCEPT + MULTISHOT): ONE armed accept
+    /// op per listener delivers an unbounded connection stream — no
+    /// per-accept re-arm latency (the connect-storm fix; kernel 5.19+).
+    pub multishot_accept: bool,
+}
+
+impl Default for UringFlags {
+    fn default() -> Self {
+        Self {
+            sqpoll: false,
+            coop_taskrun: false,
+            single_issuer: false,
+            defer_taskrun: false,
+            registered_files: None,
+            multishot_accept: false,
+        }
+    }
 }
 
 /// Listener state (accept re-arms after each connection).
 struct Listener {
     fd: RawFd,
+    /// Multishot accept: ONE kernel-armed op delivers the whole
+    /// connection stream (no drain re-arm on success).
+    multishot: bool,
     /// sockaddr output buffer the kernel fills for each accepted connection.
     sa: Box<[u8; 128]>,
     sa_len: Box<libc::socklen_t>,
@@ -78,6 +98,8 @@ pub struct UringEngine {
     slot_bases: Vec<*mut u8>,
     buf_size: usize,
     listeners: HashMap<u64, Listener, FastHashBuilder>,
+    /// Multishot accept live (the flags' ladder sets it per attempt).
+    multishot_accept: bool,
     /// Splice direction per token: bits -> (`from_fd`, `to_fd`).
     splice_dirs: HashMap<u64, (RawFd, RawFd), FastHashBuilder>,
     /// Completed accepts awaiting pickup: fd -> peer.
@@ -240,6 +262,7 @@ impl UringEngine {
             ring,
             direct_files,
             file_table,
+            multishot_accept: flags.multishot_accept,
             slot_bases,
             buf_size,
             listeners: HashMap::with_hasher(FastHashBuilder),
@@ -286,9 +309,15 @@ impl UringEngine {
         let len_ptr: *mut libc::socklen_t = &raw mut *l.sa_len;
         // SAFETY contract for `push`: sa/sa_len are stable engine-owned
         // buffers, valid until the CQE is consumed on this thread.
-        let entry = io_uring::opcode::Accept::new(Fd(fd), sa_ptr.cast(), len_ptr)
-            .flags(libc::SOCK_NONBLOCK | libc::SOCK_CLOEXEC)
-            .build();
+        let entry = if l.multishot {
+            io_uring::opcode::AcceptMulti::new(Fd(fd))
+                .flags(libc::SOCK_NONBLOCK | libc::SOCK_CLOEXEC)
+                .build()
+        } else {
+            io_uring::opcode::Accept::new(Fd(fd), sa_ptr.cast(), len_ptr)
+                .flags(libc::SOCK_NONBLOCK | libc::SOCK_CLOEXEC)
+                .build()
+        };
         self.push(entry, Token::from_bits(bits));
     }
 
@@ -343,14 +372,25 @@ impl Engine for UringEngine {
 
     fn add_listener(&mut self, fd: RawFd, token: Token) -> io::Result<()> {
         let bits = token.bits();
+        let multishot = self.multishot_accept;
         self.listeners.insert(
             bits,
             Listener {
                 fd,
+                multishot,
                 sa: Box::new([0u8; 128]),
                 sa_len: Box::new(128),
             },
         );
+        if multishot {
+            // ONE AcceptMulti: the kernel keeps it armed and streams
+            // connections (each CQE = one fd; no drain re-arm). This is
+            // the connect-storm fix — a 65k-VU probe opens every
+            // connection in seconds and the single-shot drain rate
+            // drops SYNs (the 63k ladder run's /feed-only EOFs).
+            self.arm_accept(bits);
+            return Ok(());
+        }
         // ACCEPT_CONCURRENCY single-shot accept SQEs in flight: the
         // drain path re-arms one per completion, so the in-flight count
         // converges back to N. The connection-storm accept rate scales
@@ -694,7 +734,9 @@ impl Engine for UringEngine {
                 |l| parse_sockaddr(&l.sa),
             );
             self.accepted.insert(fd, addr);
-            self.arm_accept(bits);
+            if !self.listeners.get(&bits).is_some_and(|l| l.multishot) {
+                self.arm_accept(bits);
+            }
             // Surface the completion: the consumer owns the accepted fd and
             // queries take_accepted(fd) for the peer address. Without this
             // push the connection is accepted invisibly and never served.
