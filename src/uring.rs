@@ -30,7 +30,7 @@ use crate::splice;
 use crate::token::{Op, Token};
 
 /// Setup flags for the ring.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Default)]
 pub struct UringFlags {
     /// Kernel-side submission polling (root/memlock restricted).
     pub sqpoll: bool,
@@ -51,19 +51,6 @@ pub struct UringFlags {
     /// op per listener delivers an unbounded connection stream — no
     /// per-accept re-arm latency (the connect-storm fix; kernel 5.19+).
     pub multishot_accept: bool,
-}
-
-impl Default for UringFlags {
-    fn default() -> Self {
-        Self {
-            sqpoll: false,
-            coop_taskrun: false,
-            single_issuer: false,
-            defer_taskrun: false,
-            registered_files: None,
-            multishot_accept: false,
-        }
-    }
 }
 
 /// Listener state (accept re-arms after each connection).
@@ -427,9 +414,7 @@ impl Engine for UringEngine {
                 "registered-files table not enabled",
             ));
         }
-        self.ring
-            .submitter()
-            .register_files_update(slot, &[fd])?;
+        self.ring.submitter().register_files_update(slot, &[fd])?;
         // The table holds the only reference now; close(2) just frees
         // the process-fd slot (NOFILE headroom).
         // SAFETY: `fd` is a live descriptor the caller owns for this
@@ -459,9 +444,14 @@ impl Engine for UringEngine {
         // owned while the op is in flight; the kernel writes the registered
         // buffer directly (bounded by the registered iovec length).
         let entry = if self.direct_files {
-            io_uring::opcode::ReadFixed::new(Fixed(fd as u32), ptr, self.buf_size as u32, slot as u16)
-                .offset(0)
-                .build()
+            io_uring::opcode::ReadFixed::new(
+                Fixed(fd as u32),
+                ptr,
+                self.buf_size as u32,
+                slot as u16,
+            )
+            .offset(0)
+            .build()
         } else {
             io_uring::opcode::ReadFixed::new(Fd(fd), ptr, self.buf_size as u32, slot as u16)
                 .offset(0)
@@ -631,7 +621,7 @@ impl Engine for UringEngine {
         //    round-trip). EBUSY means the CQ ring is full — the drain
         //    below unblocks it; erroring out would spin (a 205k-enter
         //    99.8%-error loop under saturation taught this the hard way).
-        if self.ring.submission().len() > 0 {
+        if !self.ring.submission().is_empty() {
             if let Err(e) = self.ring.submit() {
                 if e.raw_os_error() != Some(libc::EBUSY) {
                     return Err(e);
@@ -642,7 +632,7 @@ impl Engine for UringEngine {
         //    sitting in the CQ ring are consumable without any enter.
         //    Same EBUSY tolerance: with a full CQ the drain is the
         //    progress, waiting would be wrong.
-        if self.ring.completion().len() == 0 {
+        if self.ring.completion().is_empty() {
             match timeout {
                 None => match self.ring.submit_and_wait(1) {
                     Ok(_) => {}

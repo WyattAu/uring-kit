@@ -16,6 +16,7 @@ hash-fast = "=0.1.0"
 io-uring = "0.7"
 libc = "0.2"
 socket2 = { version = "0.6", features = ["all"] }
+mio = { version = "1", features = ["os-poll", "net", "os-ext"], optional = true }
 loom = { version = "0.7", optional = true, default-features = false }
 
 [dev-dependencies]
@@ -24,6 +25,9 @@ tempfile = "3"
 
 [features]
 default = []
+# Readiness fallback engine (epoll/kqueue via mio) for platforms without
+# io_uring. Same Engine contract; vectored IO and splice unsupported.
+mio = ["dep:mio"]
 # Loom model-checking of the lock-free completion relay (tests/loom_relay.rs,
 # src/relay_model.rs double). Off by default; the CI `loom` job turns it on.
 loom = ["dep:loom"]

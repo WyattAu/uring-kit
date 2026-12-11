@@ -173,6 +173,8 @@ compile_error!(
 pub mod buffer;
 #[cfg(target_os = "linux")]
 pub mod engine;
+#[cfg(feature = "mio")]
+pub mod mio_engine;
 #[cfg(target_os = "linux")]
 pub mod net;
 #[cfg(target_os = "linux")]

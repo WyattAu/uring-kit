@@ -115,7 +115,10 @@ fn accept_completion_surfaces_via_poll() {
         .expect("accept CQE surfaced via poll");
     let fd = *hit.result.as_ref().expect("accepted fd");
     assert!(fd > 0, "accept result is the new fd");
-    assert!(engine.take_accepted(fd as RawFd).is_some(), "peer address available");
+    assert!(
+        engine.take_accepted(fd as RawFd).is_some(),
+        "peer address available"
+    );
     // SAFETY: test-owned accepted fd.
     unsafe { libc::close(fd as libc::c_int) };
 }
@@ -311,7 +314,7 @@ fn engine_fakes_implement_the_trait_seam() {
             0
         }
         fn read(&mut self, token: Token, _fd: RawFd, _slot: u32) -> io::Result<Poll> {
-            Ok(Poll::Done(u32::from(token.generation())))
+            Ok(Poll::Done(token.generation()))
         }
         #[allow(clippy::too_many_lines)]
         fn write(
