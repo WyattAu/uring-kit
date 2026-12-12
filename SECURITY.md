@@ -9,7 +9,7 @@
 ## Reporting a vulnerability
 
 Report privately via [GitHub security advisories] for this repository, or
-email **wyatt_au@protonmail.com**. Do **not** open a public issue for
+email **<wyatt_au@protonmail.com>**. Do **not** open a public issue for
 security reports.
 
 You will receive an acknowledgement within **72 hours**. Coordinated

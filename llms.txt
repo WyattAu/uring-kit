@@ -1,0 +1,27 @@
+# uring-kit
+
+> Reusable io_uring socket substrate for Rust (Linux): ring lifecycle,
+> registered buffer pools, zero-copy socket ops, readiness fallback engine,
+> positional file IO.
+
+- Crate: https://crates.io/crates/uring-kit
+- Source: https://github.com/WyattAu/uring-kit
+- Docs: https://docs.rs/uring-kit
+- Site: https://uring-kit.wyattau.com/
+
+## What it is
+
+L1 substrate of the WyattAu estate: a completion-based IO engine used by
+executor-kit (the estate async runtime), vane (edge proxy lineage) and
+uring-http-kit. Linux-only by declaration, with a mio-backed readiness
+fallback for portability.
+
+## Key modules
+
+- `engine`: the `Engine` contract (reads, writes, connect, accept, splice,
+  positional file IO) and `Cqe` completions.
+- `uring`: the io_uring implementation (registered buffers, SQPOLL ladder,
+  completion dispatch).
+- `mio_engine`: readiness fallback (feature `mio`).
+- `buffer`: registered-buffer pool. `token`: packed completion tokens.
+- `relay`: lock-free SPSC completion relay (loom-model-checked).

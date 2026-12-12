@@ -1,4 +1,4 @@
-# AGENTS.md — uring-kit
+# AGENTS.md: uring-kit
 
 <!-- gen-agents-md v1 managed: begin (regenerate with scripts/gen-agents-md.py) -->
 Generated 2026-12-09 from engineering-standards/estate.yml.
@@ -10,7 +10,7 @@ Generated 2026-12-09 from engineering-standards/estate.yml.
 | area | conc |
 | status | core |
 | crates.io | `uring-kit` |
-| site | https://uring-kit.wyattau.com/ |
+| site | <https://uring-kit.wyattau.com/> |
 | docs tier | k |
 
 **Canon**: validation ladder and invariants live in engineering-standards/
