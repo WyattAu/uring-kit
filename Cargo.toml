@@ -13,7 +13,7 @@ exclude = [".github/", "supply-chain/"]
 
 [dependencies]
 # The platform-neutral engine contract (trait, tokens, buffer pool).
-engine-core = { path = "../engine-core", version = "0.1.0" }
+estate-engine-core = { path = "../engine-core", version = "0.1.0" }
 hash-fast = "=0.1.0"
 io-uring = "0.7"
 libc = "0.2"

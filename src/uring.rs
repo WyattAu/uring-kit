@@ -52,7 +52,7 @@ pub struct UringFlags {
     /// per-accept re-arm latency (the connect-storm fix; kernel 5.19+).
     pub multishot_accept: bool,
     /// Kernel-allocated direct descriptors at accept time (AcceptMulti
-    /// + IORING_FILE_INDEX_ALLOC): each accepted connection lands in
+    /// with IORING_FILE_INDEX_ALLOC): each accepted connection lands in
     /// the registered table with ZERO per-connection syscalls (no
     /// register_files_update, no close(2), no process fd). The CQE's
     /// result IS the slot. Requires registered_files. (kernel 6.x)
