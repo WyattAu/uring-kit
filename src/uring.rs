@@ -110,7 +110,7 @@ pub struct UringEngine {
     connect_addrs: HashMap<u64, Box<ConnectAddr>, FastHashBuilder>,
     /// Owned iovec arrays per in-flight vectored op (token bits -> iovs).
     /// Same submission-time liveness rule as the connect sockaddrs.
-    vec_iovs: HashMap<u64, Box<[libc::iovec]>, FastHashBuilder>,
+    vec_iovs: HashMap<u64, Box<[engine_core::IoVec]>, FastHashBuilder>,
 }
 
 /// Owned connect address for one in-flight `Connect` SQE.
@@ -314,8 +314,7 @@ impl UringEngine {
             let am = if self.accept_allocates {
                 // the fixed listener (its OWN slot) + kernel-allocated
                 // conn slots: the CQE's result IS the slot
-                io_uring::opcode::AcceptMulti::new(Fixed(l.slot))
-                    .allocate_file_index(true)
+                io_uring::opcode::AcceptMulti::new(Fixed(l.slot)).allocate_file_index(true)
             } else if self.direct_files {
                 // the fixed listener (its OWN slot), real-fd allocations
                 io_uring::opcode::AcceptMulti::new(Fixed(l.slot))
@@ -347,7 +346,7 @@ impl UringEngine {
         &mut self,
         token: Token,
         fd: RawFd,
-        iovs: Box<[libc::iovec]>,
+        iovs: Box<[engine_core::IoVec]>,
         is_read: bool,
     ) -> io::Result<Poll> {
         let len = u32::try_from(iovs.len()).map_err(|_| {
@@ -355,7 +354,12 @@ impl UringEngine {
         })?;
         // The box's heap address is stable while stored in `vec_iovs`
         // (insert below only moves the box handle, not its heap buffer).
-        let ptr = iovs.as_ptr();
+        // SAFETY of the cast: IoVec is #[repr(C)] with libc::iovec's field
+        // order and the size assertion below holds on this platform.
+        const _: () = assert!(
+            std::mem::size_of::<engine_core::IoVec>() == std::mem::size_of::<libc::iovec>()
+        );
+        let ptr = iovs.as_ptr().cast::<libc::iovec>();
         let entry = match (is_read, self.direct_files) {
             (true, true) => io_uring::opcode::Readv::new(Fixed(fd as u32), ptr, len)
                 .offset(0)
@@ -392,9 +396,7 @@ impl Engine for UringEngine {
         if self.direct_files {
             // the listener index rides in the token's aux field
             let lslot = u32::from(token.aux());
-            self.ring
-                .submitter()
-                .register_files_update(lslot, &[fd])?;
+            self.ring.submitter().register_files_update(lslot, &[fd])?;
         }
         self.listeners.insert(
             bits,
@@ -543,7 +545,7 @@ impl Engine for UringEngine {
         &mut self,
         token: Token,
         fd: RawFd,
-        iovs: Box<[libc::iovec]>,
+        iovs: Box<[engine_core::IoVec]>,
     ) -> io::Result<Poll> {
         if iovs.is_empty() {
             return Err(io::Error::new(
@@ -558,7 +560,7 @@ impl Engine for UringEngine {
         &mut self,
         token: Token,
         fd: RawFd,
-        iovs: Box<[libc::iovec]>,
+        iovs: Box<[engine_core::IoVec]>,
     ) -> io::Result<Poll> {
         if iovs.is_empty() {
             return Err(io::Error::new(
@@ -863,9 +865,9 @@ fn parse_sockaddr(buf: &[u8; 128]) -> SocketAddr {
 
 #[cfg(test)]
 mod fault_tests {
-    use crate::token::Op;
     use super::*;
     use crate::buffer::DEFAULT_BUF_SIZE;
+    use crate::token::Op;
     use std::os::fd::AsRawFd;
 
     fn test_engine() -> (BufferPool, UringEngine) {
@@ -958,15 +960,9 @@ mod fault_tests {
         // buffers per the ownership contract).
         let mut b1 = Box::new([b'x'; 16]);
         let mut b2 = Box::new([b'y'; 16]);
-        let iovs: Box<[libc::iovec]> = vec![
-            libc::iovec {
-                iov_base: b1.as_mut_ptr().cast(),
-                iov_len: b1.len(),
-            },
-            libc::iovec {
-                iov_base: b2.as_mut_ptr().cast(),
-                iov_len: b2.len(),
-            },
+        let iovs: Box<[engine_core::IoVec]> = vec![
+            engine_core::IoVec::new(b1.as_mut_ptr().cast(), b1.len()),
+            engine_core::IoVec::new(b2.as_mut_ptr().cast(), b2.len()),
         ]
         .into_boxed_slice();
         let wt = tok(Op::Write);
@@ -984,15 +980,9 @@ mod fault_tests {
         // Vectored read into two fresh buffers.
         let mut r1 = vec![0u8; 20];
         let mut r2 = vec![0u8; 20];
-        let riovs: Box<[libc::iovec]> = vec![
-            libc::iovec {
-                iov_base: r1.as_mut_ptr().cast(),
-                iov_len: r1.len(),
-            },
-            libc::iovec {
-                iov_base: r2.as_mut_ptr().cast(),
-                iov_len: r2.len(),
-            },
+        let riovs: Box<[engine_core::IoVec]> = vec![
+            engine_core::IoVec::new(r1.as_mut_ptr().cast(), r1.len()),
+            engine_core::IoVec::new(r2.as_mut_ptr().cast(), r2.len()),
         ]
         .into_boxed_slice();
         let rt = tok(Op::Read);
@@ -1012,7 +1002,7 @@ mod fault_tests {
     fn vectored_ops_reject_empty_iovs() {
         let (_pool, mut engine) = test_engine();
         let (a, _b) = sockpair();
-        let empty: Box<[libc::iovec]> = Vec::new().into_boxed_slice();
+        let empty: Box<[engine_core::IoVec]> = Vec::new().into_boxed_slice();
         assert!(engine.read_vectored(tok(Op::Read), a, empty).is_err());
         close(a);
     }

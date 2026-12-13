@@ -334,7 +334,7 @@ fn engine_fakes_implement_the_trait_seam() {
             &mut self,
             _token: Token,
             _fd: RawFd,
-            _iovs: Box<[libc::iovec]>,
+            _iovs: Box<[uring_kit::engine_core::IoVec]>,
         ) -> io::Result<Poll> {
             Ok(Poll::Pending)
         }
@@ -342,7 +342,7 @@ fn engine_fakes_implement_the_trait_seam() {
             &mut self,
             _token: Token,
             _fd: RawFd,
-            _iovs: Box<[libc::iovec]>,
+            _iovs: Box<[uring_kit::engine_core::IoVec]>,
         ) -> io::Result<Poll> {
             Ok(Poll::Pending)
         }
