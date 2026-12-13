@@ -43,6 +43,11 @@ enum Pending {
     Accept {
         bits: u64,
     },
+    Splice {
+        from: RawFd,
+        to: RawFd,
+        token: u64,
+    },
 }
 
 /// Readiness-based [`Engine`] for platforms without io_uring.
@@ -169,6 +174,28 @@ impl MioEngine {
                         result: Err(e),
                     }),
                 },
+                Pending::Splice { from, to, token } => {
+                    match crate::splice::pump(from, to, 1 << 20) {
+                        crate::splice::PumpResult::Moved(n) => out.push(Cqe {
+                            token: Token::from_bits(token),
+                            result: Ok(u32::try_from(n).expect("pump is bounded by its max")),
+                        }),
+                        crate::splice::PumpResult::Eof => out.push(Cqe {
+                            token: Token::from_bits(token),
+                            result: Ok(0),
+                        }),
+                        crate::splice::PumpResult::WouldBlock => {}
+                        crate::splice::PumpResult::Err(code) => {
+                            out.push(Cqe {
+                                token: Token::from_bits(token),
+                                result: Err(io::Error::from_raw_os_error(code)),
+                            });
+                            continue; // error is terminal for this pump
+                        }
+                    }
+                    // Stay armed: readiness refires when data remains.
+                    blocked.push(Pending::Splice { from, to, token });
+                }
                 Pending::Accept { bits } => match self.try_accept(fd) {
                     Ok(Some((cfd, addr))) => {
                         self.accepted.insert(cfd, addr);
@@ -454,10 +481,25 @@ impl Engine for MioEngine {
 
     fn connect_unix(
         &mut self,
-        _token: Token,
-        _path: &std::path::Path,
+        token: Token,
+        path: &std::path::Path,
     ) -> io::Result<(RawFd, EnginePoll)> {
-        Err(unsupported("unix connects (implementable: same park path)"))
+        let sock = socket2::Socket::new(socket2::Domain::UNIX, socket2::Type::STREAM, None)?;
+        sock.set_nonblocking(true)?;
+        let addr = socket2::SockAddr::unix(path)?;
+        match sock.connect(&addr) {
+            Ok(()) => {
+                let fd = std::os::fd::IntoRawFd::into_raw_fd(sock);
+                self.register(fd)?;
+                Ok((fd, EnginePoll::Done(0)))
+            }
+            Err(e) if e.raw_os_error() == Some(libc::EINPROGRESS) => {
+                let fd = std::os::fd::IntoRawFd::into_raw_fd(sock);
+                self.park(fd, Pending::Connect { token: token.bits() })?;
+                Ok((fd, EnginePoll::Pending))
+            }
+            Err(e) => Err(e),
+        }
     }
 
     fn accept(&mut self, _lfd: RawFd, _ltoken: Token) -> io::Result<Option<(RawFd, SocketAddr)>> {
@@ -470,8 +512,24 @@ impl Engine for MioEngine {
         Ok(Some((fd, addr)))
     }
 
-    fn splice_pump(&mut self, _a: Token, _afd: RawFd, _b: Token, _bfd: RawFd) -> io::Result<()> {
-        Err(unsupported("splice (Linux-only kernel feature)"))
+    fn splice_pump(&mut self, a: Token, afd: RawFd, b: Token, bfd: RawFd) -> io::Result<()> {
+        // Userspace copy relay (the kernel splice path is io_uring-only).
+        self.park(
+            afd,
+            Pending::Splice {
+                from: afd,
+                to: bfd,
+                token: a.bits(),
+            },
+        )?;
+        self.park(
+            bfd,
+            Pending::Splice {
+                from: bfd,
+                to: afd,
+                token: b.bits(),
+            },
+        )
     }
 
     fn watch(&mut self, fd: RawFd, _token: Token, events: u32) -> io::Result<()> {
