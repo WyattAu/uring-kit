@@ -12,7 +12,7 @@
 //! addressed through the pool's stable slot storage (same lifetime
 //! contract as uring-kit: the pool outlives the engine).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::io;
 use std::net::SocketAddr;
 use std::os::fd::RawFd;
@@ -55,6 +55,9 @@ pub struct MioEngine {
     /// Ops parked per fd, retried when mio reports readiness.
     pending: HashMap<RawFd, Vec<Pending>>,
     accepted: HashMap<RawFd, SocketAddr>,
+    /// Completions ready before the next poll (an inline-completed op still
+    /// owes its consumer a CQE: io_uring semantics).
+    ready: VecDeque<Cqe>,
 }
 
 fn unsupported(what: &str) -> io::Error {
@@ -79,6 +82,7 @@ impl MioEngine {
             buf_size: pool.buf_size(),
             pending: HashMap::new(),
             accepted: HashMap::new(),
+            ready: VecDeque::new(),
         })
     }
 
@@ -334,7 +338,14 @@ impl Engine for MioEngine {
 
     fn read(&mut self, token: Token, fd: RawFd, slot: u32) -> io::Result<EnginePoll> {
         match self.try_read(fd, slot) {
-            Ok(Some(n)) => Ok(EnginePoll::Done(n)),
+            Ok(Some(n)) => {
+                // The consumer's CQE must still arrive: queue it.
+                self.ready.push_back(Cqe {
+                    token,
+                    result: Ok(n),
+                });
+                Ok(EnginePoll::Pending)
+            }
             Ok(None) => {
                 self.park(
                     fd,
@@ -358,7 +369,13 @@ impl Engine for MioEngine {
         offset: usize,
     ) -> io::Result<EnginePoll> {
         match self.try_write(fd, slot, len, offset) {
-            Ok(Some(n)) => Ok(EnginePoll::Done(n)),
+            Ok(Some(n)) => {
+                self.ready.push_back(Cqe {
+                    token,
+                    result: Ok(n),
+                });
+                Ok(EnginePoll::Pending)
+            }
             Ok(None) => {
                 self.park(
                     fd,
@@ -478,6 +495,11 @@ impl Engine for MioEngine {
     }
 
     fn poll(&mut self, timeout: Option<Duration>, out: &mut Vec<Cqe>) -> io::Result<()> {
+        // Inline-completed ops first: their CQEs are already owed.
+        out.extend(self.ready.drain(..));
+        if !out.is_empty() {
+            return Ok(());
+        }
         self.poll.poll(&mut self.events, timeout)?;
         // Collect first: iterating events borrows self.events while
         // retry() needs &mut self (pending map).

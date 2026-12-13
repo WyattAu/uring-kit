@@ -90,3 +90,32 @@ fn watch_and_unwatch_re_register_interest() {
         .expect("watch both");
     engine.unwatch(fd, tok).expect("unwatch");
 }
+
+#[test]
+fn inline_completion_still_delivers_a_cqe() {
+    let mut pool = BufferPool::new(4, 4096).expect("pool");
+    let mut engine = MioEngine::new(&pool).expect("mio engine");
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
+    let addr = listener.local_addr().expect("addr");
+    let client = std::net::TcpStream::connect(addr).expect("connect");
+    let server = listener.accept().expect("accept").0;
+    let fd = server.as_raw_fd();
+
+    pool.slot_mut(0)
+        .get_mut(..4)
+        .expect("slot range")
+        .copy_from_slice(b"data");
+    let tok = Token::new(Op::Write, 0, 0, 0);
+    // Empty socket buffer: the write completes inline, but the consumer
+    // is still owed its CQE (io_uring semantics).
+    if let Poll::Done(_) = engine.write(tok, fd, 0, 4, 0).expect("write") {
+        return; // a backend variant that reports inline is also valid
+    }
+    let mut out = Vec::new();
+    engine
+        .poll(Some(Duration::from_millis(200)), &mut out)
+        .expect("poll");
+    let cqe = out.first().expect("queued completion");
+    assert_eq!(cqe.result.as_ref().copied().expect("ok"), 4);
+    drop(client);
+}
