@@ -27,7 +27,7 @@ use io_uring::types::{Fd, Fixed, SubmitArgs, Timespec};
 use crate::buffer::BufferPool;
 use crate::engine::{Cqe, Engine, Poll};
 use crate::splice;
-use crate::token::{Op, Token};
+use crate::token::Token;
 
 /// Setup flags for the ring.
 #[derive(Clone, Copy, Debug, Default)]
@@ -722,47 +722,47 @@ impl Engine for UringEngine {
                 Err(io::Error::from_raw_os_error(-raw))
             };
             // In-flight op storage (connect sockaddrs, vectored iovecs) is
-            // safe to release once its CQE has been observed.
-            if token.op() == Op::Connect {
-                self.connect_addrs.remove(&token.bits());
-            }
+            // safe to release once its CQE has been observed. Routing is
+            // by map membership, never by the token's op discriminant:
+            // consumers define their own op vocabulary and only the bits
+            // are shared.
+            self.connect_addrs.remove(&token.bits());
             self.vec_iovs.remove(&token.bits());
-            match token.op() {
-                Op::Accept => {
-                    if raw >= 0 {
-                        accept_hits.push((token, raw as RawFd));
-                    } else if -raw != libc::ECANCELED {
+            let bits = token.bits();
+            if self.listeners.contains_key(&bits) {
+                if raw >= 0 {
+                    accept_hits.push((token, raw as RawFd));
+                } else if -raw != libc::ECANCELED {
+                    out.push(Cqe { token, result });
+                }
+            } else if let Some(&(from, to)) = self.splice_dirs.get(&bits) {
+                if raw < 0 {
+                    if -raw != libc::ECANCELED {
                         out.push(Cqe { token, result });
                     }
-                }
-                Op::Splice => {
-                    if raw < 0 {
-                        if -raw != libc::ECANCELED {
-                            out.push(Cqe { token, result });
-                        }
-                    } else if let Some(&(from, to)) = self.splice_dirs.get(&token.bits()) {
-                        match splice::pump(from, to, 1 << 20) {
-                            splice::PumpResult::Moved(n) => {
-                                out.push(Cqe {
-                                    token,
-                                    result: Ok(n as u32),
-                                });
-                            }
-                            splice::PumpResult::Eof => {
-                                out.push(Cqe {
-                                    token,
-                                    result: Ok(0),
-                                });
-                            }
-                            splice::PumpResult::WouldBlock => {}
-                            splice::PumpResult::Err(code) => out.push(Cqe {
+                } else {
+                    match splice::pump(from, to, 1 << 20) {
+                        splice::PumpResult::Moved(n) => {
+                            out.push(Cqe {
                                 token,
-                                result: Err(io::Error::from_raw_os_error(code)),
-                            }),
+                                result: Ok(n as u32),
+                            });
                         }
+                        splice::PumpResult::Eof => {
+                            out.push(Cqe {
+                                token,
+                                result: Ok(0),
+                            });
+                        }
+                        splice::PumpResult::WouldBlock => {}
+                        splice::PumpResult::Err(code) => out.push(Cqe {
+                            token,
+                            result: Err(io::Error::from_raw_os_error(code)),
+                        }),
                     }
                 }
-                _ => out.push(Cqe { token, result }),
+            } else {
+                out.push(Cqe { token, result });
             }
         }
 
@@ -820,6 +820,7 @@ fn parse_sockaddr(buf: &[u8; 128]) -> SocketAddr {
 
 #[cfg(test)]
 mod fault_tests {
+    use crate::token::Op;
     use super::*;
     use crate::buffer::DEFAULT_BUF_SIZE;
     use std::os::fd::AsRawFd;
