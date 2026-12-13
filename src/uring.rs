@@ -308,15 +308,19 @@ impl UringEngine {
         // SAFETY contract for `push`: sa/sa_len are stable engine-owned
         // buffers, valid until the CQE is consumed on this thread.
         let entry = if l.multishot {
-            let am = io_uring::opcode::AcceptMulti::new(Fd(fd))
-                .flags(libc::SOCK_NONBLOCK | libc::SOCK_CLOEXEC);
-            if self.accept_allocates {
-                // the kernel assigns the direct descriptor at accept time:
-                // the CQE's result IS the slot (zero per-conn syscalls)
-                am.allocate_file_index(true).build()
+            let am = if self.accept_allocates {
+                // the fixed listener + kernel-allocated conn slots: the
+                // CQE's result IS the slot (zero per-conn syscalls)
+                io_uring::opcode::AcceptMulti::new(Fixed(0))
+                    .allocate_file_index(true)
+            } else if self.direct_files {
+                // the fixed listener, real-fd allocations
+                io_uring::opcode::AcceptMulti::new(Fixed(0))
             } else {
-                am.build()
+                io_uring::opcode::AcceptMulti::new(Fd(fd))
             }
+            .flags(libc::SOCK_NONBLOCK | libc::SOCK_CLOEXEC);
+            am.build()
         } else {
             io_uring::opcode::Accept::new(Fd(fd), sa_ptr.cast(), len_ptr)
                 .flags(libc::SOCK_NONBLOCK | libc::SOCK_CLOEXEC)
@@ -377,6 +381,16 @@ impl Engine for UringEngine {
     fn add_listener(&mut self, fd: RawFd, token: Token) -> io::Result<()> {
         let bits = token.bits();
         let multishot = self.multishot_accept;
+        // Direct mode: the LISTENER itself registers at slot 0 — the
+        // multishot accept with allocate_file_index requires a fixed
+        // listener (the kernel rejects a normal-fd listener with
+        // allocate_file_index: EINVAL). The reserved slot is never
+        // handed to connections.
+        if self.direct_files {
+            self.ring
+                .submitter()
+                .register_files_update(0, &[fd])?;
+        }
         self.listeners.insert(
             bits,
             Listener {
