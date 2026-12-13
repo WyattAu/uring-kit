@@ -313,6 +313,9 @@ fn engine_fakes_implement_the_trait_seam() {
         fn file_table_size(&self) -> u32 {
             0
         }
+        fn accept_allocates(&self) -> bool {
+            false
+        }
         fn read(&mut self, token: Token, _fd: RawFd, _slot: u32) -> io::Result<Poll> {
             Ok(Poll::Done(token.generation()))
         }

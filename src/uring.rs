@@ -51,6 +51,12 @@ pub struct UringFlags {
     /// op per listener delivers an unbounded connection stream — no
     /// per-accept re-arm latency (the connect-storm fix; kernel 5.19+).
     pub multishot_accept: bool,
+    /// Kernel-allocated direct descriptors at accept time (AcceptMulti
+    /// + IORING_FILE_INDEX_ALLOC): each accepted connection lands in
+    /// the registered table with ZERO per-connection syscalls (no
+    /// register_files_update, no close(2), no process fd). The CQE's
+    /// result IS the slot. Requires registered_files. (kernel 6.x)
+    pub allocate_file_index: bool,
 }
 
 /// Listener state (accept re-arms after each connection).
@@ -81,6 +87,9 @@ pub struct UringEngine {
     direct_files: bool,
     /// The table size (slots) in direct mode; 0 otherwise.
     file_table: u32,
+    /// The accept path allocates slots (allocate_file_index): the
+    /// accept CQE's result IS the slot; register_conn is never called.
+    accept_allocates: bool,
     /// Slot base pointers (registered as kernel fixed buffers).
     slot_bases: Vec<*mut u8>,
     buf_size: usize,
@@ -245,10 +254,12 @@ impl UringEngine {
             }
             None => (Vec::new(), 0),
         };
+        let accept_allocates = direct_files && flags.multishot_accept && flags.allocate_file_index;
         Ok(Self {
             ring,
             direct_files,
             file_table,
+            accept_allocates,
             multishot_accept: flags.multishot_accept,
             slot_bases,
             buf_size,
@@ -297,9 +308,15 @@ impl UringEngine {
         // SAFETY contract for `push`: sa/sa_len are stable engine-owned
         // buffers, valid until the CQE is consumed on this thread.
         let entry = if l.multishot {
-            io_uring::opcode::AcceptMulti::new(Fd(fd))
-                .flags(libc::SOCK_NONBLOCK | libc::SOCK_CLOEXEC)
-                .build()
+            let am = io_uring::opcode::AcceptMulti::new(Fd(fd))
+                .flags(libc::SOCK_NONBLOCK | libc::SOCK_CLOEXEC);
+            if self.accept_allocates {
+                // the kernel assigns the direct descriptor at accept time:
+                // the CQE's result IS the slot (zero per-conn syscalls)
+                am.allocate_file_index(true).build()
+            } else {
+                am.build()
+            }
         } else {
             io_uring::opcode::Accept::new(Fd(fd), sa_ptr.cast(), len_ptr)
                 .flags(libc::SOCK_NONBLOCK | libc::SOCK_CLOEXEC)
@@ -436,6 +453,12 @@ impl Engine for UringEngine {
     /// capacity ceiling); 0 in normal-fd mode.
     fn file_table_size(&self) -> u32 {
         self.file_table
+    }
+
+    /// Whether the accept path allocates slots (the accept CQE's result
+    /// is the direct descriptor — register_conn is never called).
+    fn accept_allocates(&self) -> bool {
+        self.accept_allocates
     }
 
     fn read(&mut self, token: Token, fd: RawFd, slot: u32) -> io::Result<Poll> {

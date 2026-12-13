@@ -77,6 +77,10 @@ pub trait Engine {
     /// capacity ceiling); 0 in normal-fd mode.
     fn file_table_size(&self) -> u32;
 
+    /// Whether the accept path allocates slots (the accept CQE's result
+    /// is the direct descriptor — register_conn is never called).
+    fn accept_allocates(&self) -> bool;
+
     /// Queues one registered-buffer read into pool `slot`. The completion
     /// yields bytes read; `0` means EOF.
     ///
