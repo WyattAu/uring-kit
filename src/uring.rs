@@ -65,6 +65,9 @@ struct Listener {
     /// Multishot accept: ONE kernel-armed op delivers the whole
     /// connection stream (no drain re-arm on success).
     multishot: bool,
+    /// The registered-files slot in direct mode (each listener owns
+    /// one; the accept targets its OWN slot, not a shared one).
+    slot: u32,
     /// sockaddr output buffer the kernel fills for each accepted connection.
     sa: Box<[u8; 128]>,
     sa_len: Box<libc::socklen_t>,
@@ -309,13 +312,13 @@ impl UringEngine {
         // buffers, valid until the CQE is consumed on this thread.
         let entry = if l.multishot {
             let am = if self.accept_allocates {
-                // the fixed listener + kernel-allocated conn slots: the
-                // CQE's result IS the slot (zero per-conn syscalls)
-                io_uring::opcode::AcceptMulti::new(Fixed(0))
+                // the fixed listener (its OWN slot) + kernel-allocated
+                // conn slots: the CQE's result IS the slot
+                io_uring::opcode::AcceptMulti::new(Fixed(l.slot))
                     .allocate_file_index(true)
             } else if self.direct_files {
-                // the fixed listener, real-fd allocations
-                io_uring::opcode::AcceptMulti::new(Fixed(0))
+                // the fixed listener (its OWN slot), real-fd allocations
+                io_uring::opcode::AcceptMulti::new(Fixed(l.slot))
             } else {
                 io_uring::opcode::AcceptMulti::new(Fd(fd))
             }
@@ -387,15 +390,18 @@ impl Engine for UringEngine {
         // allocate_file_index: EINVAL). The reserved slot is never
         // handed to connections.
         if self.direct_files {
+            // the listener index rides in the token's aux field
+            let lslot = u32::from(token.aux());
             self.ring
                 .submitter()
-                .register_files_update(0, &[fd])?;
+                .register_files_update(lslot, &[fd])?;
         }
         self.listeners.insert(
             bits,
             Listener {
                 fd,
                 multishot,
+                slot: u32::from(token.aux()),
                 sa: Box::new([0u8; 128]),
                 sa_len: Box::new(128),
             },
