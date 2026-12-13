@@ -457,6 +457,20 @@ impl Engine for MioEngine {
         Err(unsupported("splice (Linux-only kernel feature)"))
     }
 
+    fn watch(&mut self, fd: RawFd, _token: Token, events: u32) -> io::Result<()> {
+        let mut interest = Interest::READABLE;
+        if events & (libc::EPOLLOUT as u32) != 0 {
+            interest = interest.add(Interest::WRITABLE);
+        }
+        self.poll
+            .registry()
+            .reregister(&mut SourceFd(&fd), MioToken(fd as usize), interest)
+    }
+
+    fn unwatch(&mut self, fd: RawFd, _token: Token) -> io::Result<()> {
+        self.poll.registry().deregister(&mut SourceFd(&fd))
+    }
+
     fn remove(&mut self, fd: RawFd) {
         let _ = self.poll.registry().deregister(&mut SourceFd(&fd));
         self.pending.remove(&fd);

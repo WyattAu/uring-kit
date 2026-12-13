@@ -71,3 +71,22 @@ fn readiness_translates_to_completion() {
     let n = client.read(&mut buf).expect("client read");
     assert_eq!(buf.get(..n), Some(b"pong".as_slice()));
 }
+
+#[test]
+fn watch_and_unwatch_re_register_interest() {
+    use std::os::fd::AsRawFd;
+    let pool = BufferPool::new(2, 4096).expect("pool");
+    let mut engine = MioEngine::new(&pool).expect("mio engine");
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
+    let fd = listener.as_raw_fd();
+    let tok = Token::new(Op::Accept, 0, 0, 0);
+    engine.add_stream(fd, tok).expect("register");
+    // Interest subset, then drop tracking: both are real registry calls.
+    engine
+        .watch(fd, tok, libc::EPOLLIN as u32)
+        .expect("watch readable");
+    engine
+        .watch(fd, tok, (libc::EPOLLIN | libc::EPOLLOUT) as u32)
+        .expect("watch both");
+    engine.unwatch(fd, tok).expect("unwatch");
+}

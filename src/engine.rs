@@ -211,6 +211,25 @@ pub trait Engine {
         ))
     }
 
+    /// Adjusts readiness interest for `fd` (events are epoll-style bits:
+    /// `EPOLLIN`/`EPOLLOUT`). Completion engines track no interest and
+    /// accept this as a no-op; readiness engines re-register.
+    ///
+    /// # Errors
+    /// Backend registration failure.
+    fn watch(&mut self, _fd: RawFd, _token: Token, _events: u32) -> io::Result<()> {
+        Ok(())
+    }
+
+    /// Drops readiness tracking for `fd` (readiness engines only;
+    /// completion engines accept it as a no-op).
+    ///
+    /// # Errors
+    /// Backend deregistration failure.
+    fn unwatch(&mut self, _fd: RawFd, _token: Token) -> io::Result<()> {
+        Ok(())
+    }
+
     /// Removes a descriptor's tracked state (before the caller closes it).
     fn remove(&mut self, fd: RawFd);
 
