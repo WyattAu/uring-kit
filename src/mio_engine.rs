@@ -363,6 +363,10 @@ impl Engine for MioEngine {
         0 // no registered-file table on the readiness backend
     }
 
+    fn accept_allocates(&self) -> bool {
+        false // accepts deliver the descriptor directly
+    }
+
     fn read(&mut self, token: Token, fd: RawFd, slot: u32) -> io::Result<EnginePoll> {
         match self.try_read(fd, slot) {
             Ok(Some(n)) => {
@@ -423,7 +427,7 @@ impl Engine for MioEngine {
         &mut self,
         _token: Token,
         _fd: RawFd,
-        _iovs: Box<[libc::iovec]>,
+        _iovs: Box<[engine_core::IoVec]>,
     ) -> io::Result<EnginePoll> {
         Err(unsupported("vectored reads"))
     }
@@ -432,7 +436,7 @@ impl Engine for MioEngine {
         &mut self,
         _token: Token,
         _fd: RawFd,
-        _iovs: Box<[libc::iovec]>,
+        _iovs: Box<[engine_core::IoVec]>,
     ) -> io::Result<EnginePoll> {
         Err(unsupported("vectored writes"))
     }
@@ -495,7 +499,12 @@ impl Engine for MioEngine {
             }
             Err(e) if e.raw_os_error() == Some(libc::EINPROGRESS) => {
                 let fd = std::os::fd::IntoRawFd::into_raw_fd(sock);
-                self.park(fd, Pending::Connect { token: token.bits() })?;
+                self.park(
+                    fd,
+                    Pending::Connect {
+                        token: token.bits(),
+                    },
+                )?;
                 Ok((fd, EnginePoll::Pending))
             }
             Err(e) => Err(e),

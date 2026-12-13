@@ -170,6 +170,7 @@ compile_error!(
 );
 
 #[cfg(target_os = "linux")]
+pub use engine_core;
 pub mod buffer;
 #[cfg(target_os = "linux")]
 pub mod engine;
