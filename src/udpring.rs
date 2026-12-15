@@ -110,25 +110,12 @@ impl UdpRing {
     /// The mmap or the allocation failure.
     pub fn new(entries: u32, buf_size: u32) -> io::Result<Self> {
         let entries = entries.max(1);
-        let ring_bytes = 16 + entries as usize * std::mem::size_of::<IoBuf>();
         let slab_bytes = entries as usize * buf_size as usize;
-        // SAFETY: anonymous private mmap; the region is written by the
-        // kernel (the descriptors' reads) and the user (the tail, the
-        // descriptor init) — no exec.
-        let ring = unsafe {
-            libc::mmap(
-                std::ptr::null_mut(),
-                ring_bytes,
-                libc::PROT_READ | libc::PROT_WRITE,
-                libc::MAP_PRIVATE | libc::MAP_ANONYMOUS | libc::MAP_POPULATE,
-                -1,
-                0,
-            )
-        };
-        if ring == libc::MAP_FAILED {
-            return Err(io::Error::last_os_error());
-        }
-        // SAFETY: same as above for the payload slab.
+        // SAFETY: anonymous private mmap for the payload slab; the
+        // descriptor ring is allocated by the KERNEL at registration
+        // (kernel 6.8 does not accept user-provided ring memory — the
+        // user-memory mode landed later) and is mmapped from the io_uring
+        // instance after the register call.
         let slab = unsafe {
             libc::mmap(
                 std::ptr::null_mut(),
@@ -140,13 +127,11 @@ impl UdpRing {
             )
         };
         if slab == libc::MAP_FAILED {
-            // SAFETY: the ring mmap is valid and owned here.
-            unsafe { libc::munmap(ring, ring_bytes) };
             return Err(io::Error::last_os_error());
         }
         Ok(Self {
-            ring: ring.cast::<IoBufRingRaw>(),
-            ring_bytes,
+            ring: std::ptr::null_mut(),
+            ring_bytes: 0,
             ring_fd: -1,
             bgid: 0,
             entries,
@@ -169,24 +154,60 @@ impl UdpRing {
     /// # Safety
     /// `ring_fd` must be a live io_uring instance fd.
     pub unsafe fn register(&mut self, ring_fd: libc::c_int, bgid: u16) -> io::Result<()> {
+        // Kernel 6.8: the ring_addr field is not used — the kernel
+        // allocates the ring; the user mmaps it from the instance below
+        // (IORING_OFF_PBUF_RING | bgid << IORING_OFF_PBUF_SHIFT).
         let reg = IoBufReg {
-            ring_addr: self.ring as u64,
+            ring_addr: 0,
             ring_entries: self.entries,
             bgid,
             flags: 0,
             resv: [0; 3],
         };
         // SAFETY: the fd is live, the reg struct is valid, the count is 1.
-        let ret = unsafe { libc::syscall(
-            SYS_IO_URING_REGISTER,
-            ring_fd,
-            IORING_REGISTER_PBUF_RING,
-            &reg as *const IoBufReg,
-            1usize,
-        ) };
+        let ret = unsafe {
+            libc::syscall(
+                SYS_IO_URING_REGISTER,
+                ring_fd,
+                IORING_REGISTER_PBUF_RING,
+                &reg as *const IoBufReg,
+                1usize,
+            )
+        };
         if ret < 0 {
             return Err(io::Error::last_os_error());
         }
+        // SAFETY: the offset encodes the PBUF-ring mode and the bgid; the
+        // mapping size is the header + the descriptor table (page-rounded).
+        let ring_bytes = ((16 + self.entries as usize * std::mem::size_of::<IoBuf>())
+            + 4095)
+            & !4095;
+        let pbuf_off = (0x8000_0000u64 | ((bgid as u64) << 16)) as libc::off_t;
+        let ring = unsafe {
+            libc::mmap(
+                std::ptr::null_mut(),
+                ring_bytes,
+                libc::PROT_READ | libc::PROT_WRITE,
+                libc::MAP_SHARED | libc::MAP_POPULATE,
+                ring_fd,
+                pbuf_off,
+            )
+        };
+        if ring == libc::MAP_FAILED {
+            // the unregister: the kernel-side ring must not leak
+            unsafe {
+                libc::syscall(
+                    SYS_IO_URING_REGISTER,
+                    ring_fd,
+                    IORING_UNREGISTER_PBUF_RING,
+                    std::ptr::null_mut::<IoBufReg>(),
+                    0usize,
+                );
+            }
+            return Err(io::Error::last_os_error());
+        }
+        self.ring = ring.cast::<IoBufRingRaw>();
+        self.ring_bytes = ring_bytes;
         self.ring_fd = ring_fd;
         self.bgid = bgid;
         self.registered = true;
