@@ -93,6 +93,13 @@ pub struct UringEngine {
     /// The accept path allocates slots (allocate_file_index): the
     /// accept CQE's result IS the slot; register_conn is never called.
     accept_allocates: bool,
+    /// The UDP provided-buffer ring (the recv side), if attached.
+    udp_ring: Option<crate::udpring::UdpRing>,
+    /// The per-socket msghdr + the name storage for the UDP ops (the
+    /// stable addresses: the kernel writes the source into msg_name).
+    udp_msghdrs: HashMap<u64, (libc::msghdr, Box<[u8; 128]>, Box<libc::iovec>), FastHashBuilder>,
+    /// The parked outgoing datagrams: the token bits -> (the dest, the data).
+    udp_out: HashMap<u64, (libc::msghdr, Box<[libc::iovec]>, Box<[u8; 128]>, Box<SocketAddr>), FastHashBuilder>,
     /// Slot base pointers (registered as kernel fixed buffers).
     slot_bases: Vec<*mut u8>,
     buf_size: usize,
@@ -263,6 +270,9 @@ impl UringEngine {
             direct_files,
             file_table,
             accept_allocates,
+            udp_ring: None,
+            udp_msghdrs: HashMap::with_hasher(FastHashBuilder),
+            udp_out: HashMap::with_hasher(FastHashBuilder),
             multishot_accept: flags.multishot_accept,
             slot_bases,
             buf_size,
