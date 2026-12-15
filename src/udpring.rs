@@ -247,6 +247,9 @@ impl UdpRing {
     /// # Safety
     /// The buffer must not be returned yet (the tail not advanced past it).
     pub unsafe fn buf_ptr(&self, bid: u32, len: usize) -> (*const u8, usize) {
+        if self.slab.is_null() {
+            return (std::ptr::null(), 0);
+        }
         let off = (bid as usize & self.mask as usize) * self.buf_size as usize;
         // SAFETY: the offset is within the slab.
         (
