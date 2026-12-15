@@ -20,13 +20,21 @@ use loom::sync::atomic::{
     Ordering::{Acquire, Relaxed, Release},
 };
 
+use crate::relay::Padded;
+
 /// Modeled capacity.
 const LOOM_CAPACITY: usize = 2;
 
 /// In-memory loom double of [`crate::relay::SpscRing`] (usize payloads).
 pub struct LoomRing {
-    head: AtomicUsize,
-    tail: AtomicUsize,
+    // Producer cursor; its own line so the consumer's tail updates never
+    // invalidate it (CL-6). Mirrors the real ring's padded cursors.
+    head: Padded<AtomicUsize>,
+    // Consumer cursor; same argument from the producer's side.
+    tail: Padded<AtomicUsize>,
+    // Mirrors `Slot::sequence`: a per-slot protocol counter, not padded -
+    // per-slot padding measured worse on the CAP=2 relay ping-pong
+    // (examples/relay_pingpong.rs), so the model mirrors the real layout.
     sequence: [AtomicUsize; LOOM_CAPACITY],
     slots: [UnsafeCell<Option<usize>>; LOOM_CAPACITY],
 }
@@ -44,8 +52,8 @@ impl LoomRing {
     #[must_use]
     pub fn new() -> Self {
         Self {
-            head: AtomicUsize::new(0),
-            tail: AtomicUsize::new(0),
+            head: Padded(AtomicUsize::new(0)),
+            tail: Padded(AtomicUsize::new(0)),
             sequence: [AtomicUsize::new(0), AtomicUsize::new(1)],
             slots: [UnsafeCell::new(None), UnsafeCell::new(None)],
         }
@@ -62,7 +70,7 @@ impl LoomRing {
 
     /// Producer attempt — identical protocol to `SpscRing::try_push`.
     pub fn try_push(&self, value: usize) -> bool {
-        let pos = self.head.load(Relaxed);
+        let pos = self.head.0.load(Relaxed);
         let (sequence, slot) = self.slot_pair(pos);
         if sequence.load(Acquire) != pos {
             return false; // full
@@ -75,13 +83,13 @@ impl LoomRing {
             *v = Some(value);
         });
         sequence.store(pos.wrapping_add(1), Release);
-        self.head.store(pos.wrapping_add(1), Relaxed);
+        self.head.0.store(pos.wrapping_add(1), Relaxed);
         true
     }
 
     /// Consumer attempt — identical protocol to `SpscRing::try_pop`.
     pub fn try_pop(&self) -> Option<usize> {
-        let pos = self.tail.load(Relaxed);
+        let pos = self.tail.0.load(Relaxed);
         let (sequence, slot) = self.slot_pair(pos);
         if sequence.load(Acquire) != pos + 1 {
             return None; // empty
@@ -93,7 +101,7 @@ impl LoomRing {
             (*v).take()
         });
         sequence.store(pos.wrapping_add(LOOM_CAPACITY), Release);
-        self.tail.store(pos.wrapping_add(1), Relaxed);
+        self.tail.0.store(pos.wrapping_add(1), Relaxed);
         value
     }
 }
@@ -106,3 +114,18 @@ impl Default for LoomRing {
 
 /// Message codes pushed by loom scenarios (kept tiny).
 pub const LOOM_MESSAGES: [usize; 2] = [1, 2];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cursors_never_share_a_line() {
+        // CL-10: each cursor owns its own 64-byte line, mirroring the real
+        // ring's `SpscRing` layout.
+        assert_eq!(
+            std::mem::offset_of!(LoomRing, tail) - std::mem::offset_of!(LoomRing, head),
+            64
+        );
+    }
+}

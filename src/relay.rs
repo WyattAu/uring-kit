@@ -17,16 +17,17 @@
 use std::cell::UnsafeCell;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-/// Pads to a cache line so the two cursors never false-share.
+/// Pads a value to a cache line (64 bytes on x86_64 and aarch64) so
+/// independently written fields never false-share.
 #[repr(align(64))]
 #[derive(Default)]
-struct Padded(AtomicUsize);
+pub(crate) struct Padded<T>(pub(crate) T);
 
 /// A bounded SPSC ring. `CAP` must be a power of two.
 pub struct SpscRing<T, const CAP: usize> {
     mask: usize,
-    head: Padded, // producer cursor (slots written)
-    tail: Padded, // consumer cursor (slots read)
+    head: Padded<AtomicUsize>, // producer cursor (slots written)
+    tail: Padded<AtomicUsize>, // consumer cursor (slots read)
     slots: Box<[Slot<T>]>,
 }
 
@@ -174,6 +175,12 @@ impl<T, const CAP: usize> SpscReceiver<T, CAP> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn padded_is_a_cache_line() {
+        // CL-10: the padding type really spans the documented 64-byte line.
+        assert!(std::mem::size_of::<Padded<AtomicUsize>>() >= 64);
+    }
 
     #[test]
     fn relay_basic_handoff() {
