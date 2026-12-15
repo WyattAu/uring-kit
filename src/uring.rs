@@ -17,7 +17,8 @@
 use std::collections::HashMap;
 use std::io;
 use std::net::SocketAddr;
-use std::os::fd::{IntoRawFd, RawFd};
+use socket2::Socket;
+use std::os::fd::{AsRawFd, IntoRawFd, RawFd};
 use std::path::Path;
 use std::time::Duration;
 
@@ -57,6 +58,11 @@ pub struct UringFlags {
     /// register_files_update, no close(2), no process fd). The CQE's
     /// result IS the slot. Requires registered_files. (kernel 6.x)
     pub allocate_file_index: bool,
+    /// The UDP provided-buffer ring: (entries, buf_size) — ONE armed
+    /// multishot recvmsg per UDP socket streams all the datagrams into
+    /// the ring's buffers (kernel 5.19+; RecvMsgOut parses the source
+    /// addresses from the provided buffers).
+    pub udp_ring: Option<(u32, u32)>,
 }
 
 /// Listener state (accept re-arms after each connection).
@@ -93,6 +99,15 @@ pub struct UringEngine {
     /// The accept path allocates slots (allocate_file_index): the
     /// accept CQE's result IS the slot; register_conn is never called.
     accept_allocates: bool,
+    /// The UDP provided-buffer ring (the recv side), if configured.
+    udp_ring: Option<crate::udpring::UdpRing>,
+    /// The per-socket msghdr + the name storage for the UDP ops (the
+    /// stable addresses: the kernel writes the source into msg_name).
+    udp_msghdrs: HashMap<u64, (libc::msghdr, Box<[u8; 128]>, Box<libc::iovec>), FastHashBuilder>,
+    /// The armed socket's fd per token (the multishot re-arm needs it).
+    udp_recv_fd: HashMap<u64, RawFd, FastHashBuilder>,
+    /// The parked outgoing datagrams: the token bits -> (msghdr, iov, name, dest).
+    udp_out: HashMap<u64, (libc::msghdr, Box<[libc::iovec]>, Box<[u8; 128]>, Box<SocketAddr>), FastHashBuilder>,
     /// Slot base pointers (registered as kernel fixed buffers).
     slot_bases: Vec<*mut u8>,
     buf_size: usize,
@@ -264,6 +279,10 @@ impl UringEngine {
             file_table,
             accept_allocates,
             multishot_accept: flags.multishot_accept,
+            udp_ring: None,
+            udp_msghdrs: HashMap::with_hasher(FastHashBuilder),
+            udp_recv_fd: HashMap::with_hasher(FastHashBuilder),
+            udp_out: HashMap::with_hasher(FastHashBuilder),
             slot_bases,
             buf_size,
             listeners: HashMap::with_hasher(FastHashBuilder),
@@ -705,6 +724,122 @@ impl Engine for UringEngine {
 
     fn remove(&mut self, fd: RawFd) {
         self.accepted.remove(&fd);
+    }
+
+    fn udp_bind(&mut self, local: SocketAddr, token: Token) -> io::Result<RawFd> {
+        use socket2::{Domain, Protocol, Socket, Type};
+        let sock = Socket::new(
+            if local.is_ipv4() { Domain::IPV4 } else { Domain::IPV6 },
+            Type::DGRAM,
+            Some(Protocol::UDP),
+        )?;
+        sock.set_nonblocking(true)?;
+        sock.set_reuse_address(true)?;
+        // SAFETY: plain setsockopt with a valid option value.
+        unsafe {
+            libc::setsockopt(
+                sock.as_raw_fd(),
+                libc::SOL_SOCKET,
+                libc::SO_REUSEPORT,
+                (&1u32 as *const u32).cast(),
+                4,
+            );
+        }
+        sock.bind(&local.into())?;
+        let fd = sock.into_raw_fd();
+        // the msghdr: the kernel reserves name space per datagram; the
+        // RecvMsgOut reads the address from the PROVIDED buffer's header.
+        let msghdr = libc::msghdr {
+            msg_name: std::ptr::null_mut(),
+            msg_namelen: 0,
+            msg_iov: std::ptr::null_mut(),
+            msg_iovlen: 0,
+            msg_control: std::ptr::null_mut(),
+            msg_controllen: 0,
+            msg_flags: 0,
+        };
+        let bgid = self.udp_ring.as_ref().map(|r| r.bgid()).unwrap_or(0);
+        // ONE armed multishot recvmsg per socket: the datagrams stream as
+        // CQEs (each CQE = one datagram from the provided buffer ring).
+        let entry = io_uring::opcode::RecvMsgMulti::new(
+            Fd(fd),
+            &msghdr as *const _ as *const libc::msghdr,
+            bgid,
+        )
+        .flags(libc::MSG_DONTWAIT as u32)
+        .build();
+        self.udp_msghdrs.insert(
+            token.bits(),
+            (
+                msghdr,
+                Box::new([0u8; 128]),
+                Box::new(libc::iovec { iov_base: std::ptr::null_mut(), iov_len: 0 }),
+            ),
+        );
+        self.push(entry, token);
+        Ok(fd)
+    }
+
+    fn udp_send_to(
+        &mut self,
+        token: Token,
+        fd: RawFd,
+        dest: &SocketAddr,
+        data: &[u8],
+    ) -> io::Result<Poll> {
+        // SAFETY: the name/iov storage is engine-owned until the CQE lands
+        // (parked in udp_out keyed by the token bits).
+        // the V4/V6 sockaddr: the unified storage (the sockaddr_storage-
+        // shaped 128-byte buffer), so both arms produce the same type
+        let mut name = Box::new(match dest {
+            SocketAddr::V4(v4) => unsafe {
+                let mut st: libc::sockaddr_in = std::mem::zeroed();
+                st.sin_family = libc::AF_INET as _;
+                st.sin_port = u16::from_be_bytes(v4.port().to_be_bytes());
+                st.sin_addr = libc::in_addr { s_addr: u32::from_ne_bytes(v4.ip().octets()) };
+                let mut buf = [0u8; 128];
+                std::ptr::copy_nonoverlapping(
+                    (&st as *const libc::sockaddr_in).cast::<u8>(),
+                    buf.as_mut_ptr(),
+                    std::mem::size_of::<libc::sockaddr_in>(),
+                );
+                buf
+            },
+            SocketAddr::V6(v6) => unsafe {
+                let mut st: libc::sockaddr_in6 = std::mem::zeroed();
+                st.sin6_family = libc::AF_INET6 as _;
+                st.sin6_port = u16::from_be_bytes(v6.port().to_be_bytes());
+                st.sin6_addr = libc::in6_addr { s6_addr: v6.ip().octets() };
+                let mut buf = [0u8; 128];
+                std::ptr::copy_nonoverlapping(
+                    (&st as *const libc::sockaddr_in6).cast::<u8>(),
+                    buf.as_mut_ptr(),
+                    std::mem::size_of::<libc::sockaddr_in6>(),
+                );
+                buf
+            },
+        });
+        let mut iov = Box::new([libc::iovec {
+            iov_base: data.as_ptr() as *mut u8 as *mut libc::c_void,
+            iov_len: data.len(),
+        }]);
+        let mut msghdr: libc::msghdr = unsafe { std::mem::zeroed() };
+        msghdr.msg_name = name.as_mut_ptr().cast();
+        msghdr.msg_namelen = 128;
+        msghdr.msg_iov = iov.as_mut_ptr();
+        msghdr.msg_iovlen = 1;
+        let entry = io_uring::opcode::SendMsg::new(Fd(fd), &msghdr).build();
+        self.udp_out
+            .insert(token.bits(), (msghdr, iov, name, Box::new(dest.clone())));
+        self.push(entry, token);
+        Ok(Poll::Pending)
+    }
+
+    fn udp_return_buffers(&mut self, count: u32) {
+        if let Some(r) = self.udp_ring.as_mut() {
+            // SAFETY: the payloads were parsed before this call.
+            unsafe { r.return_bufs(count) };
+        }
     }
 
     fn poll(&mut self, timeout: Option<Duration>, out: &mut Vec<Cqe>) -> io::Result<()> {

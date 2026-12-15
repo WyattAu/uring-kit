@@ -555,6 +555,26 @@ impl Engine for MioEngine {
         self.poll.registry().deregister(&mut SourceFd(&fd))
     }
 
+    fn udp_attach_ring(&mut self, _ring: crate::udpring::UdpRing) -> io::Result<u16> {
+        Err(io::Error::new(io::ErrorKind::Unsupported, "mio: no udp ring"))
+    }
+
+    fn udp_bind(&mut self, _local: SocketAddr, _token: Token) -> io::Result<RawFd> {
+        Err(io::Error::new(io::ErrorKind::Unsupported, "mio: no udp"))
+    }
+
+    fn udp_send_to(
+        &mut self,
+        _token: Token,
+        _fd: RawFd,
+        _dest: &SocketAddr,
+        _data: &[u8],
+    ) -> io::Result<Poll> {
+        Err(io::Error::new(io::ErrorKind::Unsupported, "mio: no udp"))
+    }
+
+    fn udp_return_buffers(&mut self, _count: u32) {}
+
     fn remove(&mut self, fd: RawFd) {
         let _ = self.poll.registry().deregister(&mut SourceFd(&fd));
         self.pending.remove(&fd);

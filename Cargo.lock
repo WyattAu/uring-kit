@@ -170,7 +170,7 @@ dependencies = [
 
 [[package]]
 name = "estate-engine-core"
-version = "0.1.1"
+version = "0.1.4"
 
 [[package]]
 name = "fastrand"
