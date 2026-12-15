@@ -1,6 +1,6 @@
 [package]
 name = "uring-kit"
-version = "0.2.2"
+version = "0.2.3"
 edition = "2021"
 rust-version = "1.85"
 description = "Reusable io_uring socket substrate: ring lifecycle, registered buffers, zero-copy socket ops (Linux)"
@@ -13,7 +13,11 @@ exclude = [".github/", "supply-chain/"]
 
 [dependencies]
 # The platform-neutral engine contract (trait, tokens, buffer pool).
-estate-engine-core = { path = "../engine-core", version = "0.1.0" }
+# The platform-neutral engine contract. The crates.io version is the
+# source of truth for CI and the published crate; the [patch] below points
+# the local build at the sibling checkout for development.
+estate-engine-core = "0.1.2"
+
 hash-fast = "=0.1.0"
 io-uring = "0.7"
 libc = "0.2"
@@ -68,3 +72,6 @@ lto = "fat"
 codegen-units = 1
 strip = true
 panic = "abort"
+
+[patch.crates-io]
+estate-engine-core = { path = "../engine-core" }
