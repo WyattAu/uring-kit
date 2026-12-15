@@ -189,10 +189,14 @@ pub mod splice;
 #[cfg(target_os = "linux")]
 pub mod token;
 #[cfg(target_os = "linux")]
+pub mod udpring;
+#[cfg(target_os = "linux")]
 pub mod uring;
 
 #[cfg(target_os = "linux")]
 pub use buffer::{BufferPool, DEFAULT_BUF_SIZE, DEFAULT_POOL_SIZE};
+#[cfg(target_os = "linux")]
+pub use udpring::UdpRing;
 #[cfg(target_os = "linux")]
 pub use engine::{Cqe, Engine, Poll};
 #[cfg(target_os = "linux")]
