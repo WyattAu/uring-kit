@@ -758,7 +758,7 @@ impl Engine for UringEngine {
             msg_controllen: 0,
             msg_flags: 0,
         };
-        let bgid = self.udp_ring.as_ref().map(|r| r.bgid()).unwrap_or(0);
+        let bgid = self.udp_ring.as_ref().map(|r| r.bgid()).unwrap_or(1);
         // ONE armed multishot recvmsg per socket: the datagrams stream as
         // CQEs (each CQE = one datagram from the provided buffer ring).
         let entry = io_uring::opcode::RecvMsgMulti::new(

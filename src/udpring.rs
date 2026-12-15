@@ -264,8 +264,8 @@ impl UdpRing {
     /// must have been fully copied out (the kernel may overwrite them at
     /// any point after this call).
     pub unsafe fn return_bufs(&mut self, count: u32) {
-        if count == 0 {
-            return;
+        if count == 0 || self.ring.is_null() {
+            return; // not registered
         }
         // SAFETY: the descriptors follow the header.
         let bufs = unsafe { (self.ring as *mut IoBufRingRaw).add(1) as *mut IoBuf };
