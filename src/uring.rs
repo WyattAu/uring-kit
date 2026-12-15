@@ -233,6 +233,12 @@ impl UringEngine {
         if flags.single_issuer {
             bld.setup_single_issuer();
         }
+        // The UDP provided-buffer rings require the ring to be created in
+        // the R_DISABLED state (the registrations happen before the enable;
+        // an active ring rejects them with EINVAL on kernel 6.8).
+        if flags.udp_ring.is_some() {
+            bld.setup_r_disabled();
+        }
         let build = bld.build(entries);
         let ring = build?;
         // Direct-descriptor table (kernel 5.19+): sparse registration
@@ -249,6 +255,10 @@ impl UringEngine {
                 Err(e) => return Err(e),
             }
         }
+        // the enable: the R_DISABLED ring activates after the registrations
+        // (the buffer rings, the registered files) — the ops before this
+        // would fail with E PERM/EINVAL
+        unsafe { ring.submitter().register_enable_rings() }?;
         let (slot_bases, buf_size) = match pool {
             Some(pool) => {
                 // Base addresses only (no dereference); slots outlive the ring.
