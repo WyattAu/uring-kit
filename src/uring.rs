@@ -99,7 +99,16 @@ pub struct UringEngine {
     /// stable addresses: the kernel writes the source into msg_name).
     udp_msghdrs: HashMap<u64, (libc::msghdr, Box<[u8; 128]>, Box<libc::iovec>), FastHashBuilder>,
     /// The parked outgoing datagrams: the token bits -> (the dest, the data).
-    udp_out: HashMap<u64, (libc::msghdr, Box<[libc::iovec]>, Box<[u8; 128]>, Box<SocketAddr>), FastHashBuilder>,
+    udp_out: HashMap<
+        u64,
+        (
+            libc::msghdr,
+            Box<[libc::iovec]>,
+            Box<[u8; 128]>,
+            Box<SocketAddr>,
+        ),
+        FastHashBuilder,
+    >,
     /// Slot base pointers (registered as kernel fixed buffers).
     slot_bases: Vec<*mut u8>,
     buf_size: usize,

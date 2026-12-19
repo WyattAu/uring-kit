@@ -177,13 +177,15 @@ impl UdpRing {
             resv: [0; 3],
         };
         // SAFETY: the fd is live, the reg struct is valid, the count is 1.
-        let ret = unsafe { libc::syscall(
-            SYS_IO_URING_REGISTER,
-            ring_fd,
-            IORING_REGISTER_PBUF_RING,
-            &reg as *const IoBufReg,
-            1usize,
-        ) };
+        let ret = unsafe {
+            libc::syscall(
+                SYS_IO_URING_REGISTER,
+                ring_fd,
+                IORING_REGISTER_PBUF_RING,
+                &reg as *const IoBufReg,
+                1usize,
+            )
+        };
         if ret < 0 {
             return Err(io::Error::last_os_error());
         }
@@ -215,7 +217,9 @@ impl UdpRing {
             }
         }
         // SAFETY: the header is mmap'd and owned.
-        unsafe { (*self.ring).tail = self.entries as u16; }
+        unsafe {
+            (*self.ring).tail = self.entries as u16;
+        }
         self.tail = self.entries;
     }
 
@@ -264,7 +268,9 @@ impl UdpRing {
         // applies to the DESCRIPTOR indices only
         self.tail = self.tail.wrapping_add(count);
         // SAFETY: the header is mmap'd and owned.
-        unsafe { (*self.ring).tail = self.tail as u16; }
+        unsafe {
+            (*self.ring).tail = self.tail as u16;
+        }
     }
 
     /// Whether the ring is registered and usable.
