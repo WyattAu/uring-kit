@@ -1,5 +1,15 @@
 //! Criterion benches for the `io_uring` substrate: op round-trip latency,
 //! buffer-pool hot path, splice pump throughput, relay handoff.
+//!
+//! Instruction-count note (`target-cpu`): this repo has no iai bench, so the
+//! load-independent metric was taken with valgrind callgrind on this binary
+//! in `--test` mode (one iteration per bench, same Ir metric iai reports).
+//! With `RUSTFLAGS="-C target-cpu=native"` the total is 5,452,550 Ir vs
+//! 5,454,136 +/- 27 Ir for the default codegen (i5-9400F, Coffee Lake): a
+//! 0.03% change, i.e. codegen noise, not a bench fix. CI runners have
+//! varying CPUs, so native codegen would also make counts non-comparable
+//! across runs; the bench job deliberately stays on the default target.
+//! Re-measure before enabling native anywhere.
 
 #![allow(
     clippy::unwrap_used,
