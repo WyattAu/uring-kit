@@ -179,10 +179,12 @@ impl UdpRing {
         }
         // SAFETY: the offset encodes the PBUF-ring mode and the bgid; the
         // mapping size is the header + the descriptor table (page-rounded).
-        let ring_bytes = ((16 + self.entries as usize * std::mem::size_of::<IoBuf>())
-            + 4095)
-            & !4095;
+        let ring_bytes =
+            ((16 + self.entries as usize * std::mem::size_of::<IoBuf>()) + 4095) & !4095;
         let pbuf_off = (0x8000_0000u64 | ((bgid as u64) << 16)) as libc::off_t;
+        // SAFETY: the fd is a live io_uring instance; the offset selects the
+        // kernel-allocated pbuf ring for `bgid`; the size covers the header
+        // and the descriptor table.
         let ring = unsafe {
             libc::mmap(
                 std::ptr::null_mut(),
@@ -195,6 +197,8 @@ impl UdpRing {
         };
         if ring == libc::MAP_FAILED {
             // the unregister: the kernel-side ring must not leak
+            // SAFETY: the fd is live and the unregister takes no argument
+            // struct (the kernel drops the ring registered above).
             unsafe {
                 libc::syscall(
                     SYS_IO_URING_REGISTER,
@@ -222,8 +226,11 @@ impl UdpRing {
     /// # Safety
     /// The ring must be registered (`register` succeeded).
     pub unsafe fn arm_all(&mut self) {
+        if self.ring.is_null() {
+            return; // not registered: nothing to arm (never deref null)
+        }
         // SAFETY: the descriptors follow the header (the arm-all init).
-        let bufs = unsafe { (self.ring as *mut IoBufRingRaw).add(1) as *mut IoBuf };
+        let bufs = unsafe { self.ring.add(1) as *mut IoBuf };
         for i in 0..self.entries {
             // SAFETY: the index is within the descriptor table and the slab
             // offset is within the payload region.
@@ -236,7 +243,9 @@ impl UdpRing {
             }
         }
         // SAFETY: the header is mmap'd and owned.
-        unsafe { (*self.ring).tail = self.entries as u16; }
+        unsafe {
+            (*self.ring).tail = self.entries as u16;
+        }
         self.tail = self.entries;
     }
 
@@ -271,7 +280,7 @@ impl UdpRing {
             return; // not registered
         }
         // SAFETY: the descriptors follow the header.
-        let bufs = unsafe { (self.ring as *mut IoBufRingRaw).add(1) as *mut IoBuf };
+        let bufs = unsafe { self.ring.add(1) as *mut IoBuf };
         for i in 0..count {
             let idx = (self.tail as usize + i as usize) & self.mask as usize;
             // SAFETY: the index is within the descriptor table and the slab
@@ -288,7 +297,9 @@ impl UdpRing {
         // applies to the DESCRIPTOR indices only
         self.tail = self.tail.wrapping_add(count);
         // SAFETY: the header is mmap'd and owned.
-        unsafe { (*self.ring).tail = self.tail as u16; }
+        unsafe {
+            (*self.ring).tail = self.tail as u16;
+        }
     }
 
     /// Whether the ring is registered and usable.
@@ -334,25 +345,41 @@ mod tests {
 
     #[test]
     fn arm_and_return_cycle() {
+        use std::os::fd::AsRawFd;
+        // The arm/return writes the kernel-shared header: it needs a real
+        // registered ring (the previous version armed an unregistered one
+        // and segfaulted on the null mapping).
+        let uring = io_uring::IoUring::new(4).expect("io_uring");
         let mut ring = UdpRing::new(64, 2048).expect("ring");
+        // SAFETY: `uring` is a live io_uring instance for the whole test
+        // (dropped after `ring`, so the fd outlives the registration).
+        if unsafe { ring.register(uring.as_raw_fd(), 1) }.is_err() {
+            return; // kernel without IORING_REGISTER_PBUF_RING
+        }
         assert_eq!(ring.entries, 64);
         assert_eq!(ring.mask, 63);
-        // SAFETY: no io_uring instance — the arm is pure memory init.
+        // SAFETY: the ring is registered above.
         unsafe { ring.arm_all() };
         // the buffers: the payload pointers land in the slab
+        // SAFETY: the buffers are armed and not yet returned.
         let (p0, l0) = unsafe { ring.buf_ptr(0, 100) };
         assert_eq!(l0, 100);
+        // SAFETY: as above.
         let (p1, _) = unsafe { ring.buf_ptr(1, 100) };
         assert_eq!(p1 as usize - p0 as usize, 2048);
         // the tail wraps: the return of 10 buffers advances 10
+        // SAFETY: the returned buffers' payloads are no longer read here.
         unsafe { ring.return_bufs(10) };
         assert_eq!(ring.tail, 74);
         // the return of the rest: the tail free-runs (128 = 64 + 10 + 54;
         // the descriptor indices masked into the table)
+        // SAFETY: as above.
         unsafe { ring.return_bufs(54) };
         assert_eq!(ring.tail, 128);
         // the bid mask: the bid 65 clamps to the entry 1
+        // SAFETY: the buffers are armed; nothing is returned past them.
         let (p65, _) = unsafe { ring.buf_ptr(65, 50) };
+        // SAFETY: as above.
         let (p1, _) = unsafe { ring.buf_ptr(1, 50) };
         assert_eq!(p65, p1);
     }

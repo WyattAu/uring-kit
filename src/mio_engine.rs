@@ -556,7 +556,10 @@ impl Engine for MioEngine {
     }
 
     fn udp_attach_ring(&mut self, _ring: crate::udpring::UdpRing) -> io::Result<u16> {
-        Err(io::Error::new(io::ErrorKind::Unsupported, "mio: no udp ring"))
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "mio: no udp ring",
+        ))
     }
 
     fn udp_bind(&mut self, _local: SocketAddr, _token: Token) -> io::Result<RawFd> {

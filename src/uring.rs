@@ -17,7 +17,6 @@
 use std::collections::HashMap;
 use std::io;
 use std::net::SocketAddr;
-use socket2::Socket;
 use std::os::fd::{AsRawFd, IntoRawFd, RawFd};
 use std::path::Path;
 use std::time::Duration;
@@ -86,6 +85,18 @@ struct Listener {
 /// large margin (the accept rate scales ~8x vs single-accept re-arm).
 pub const ACCEPT_CONCURRENCY: usize = 8;
 
+/// The per-socket `msghdr` + name storage for the UDP recv ops (the
+/// stable addresses: the kernel writes the source into `msg_name`).
+type UdpMsgHdr = (libc::msghdr, Box<[u8; 128]>, Box<libc::iovec>);
+
+/// A parked outgoing datagram: (`msghdr`, iov, name, dest).
+type UdpOut = (
+    libc::msghdr,
+    Box<[libc::iovec]>,
+    Box<[u8; 128]>,
+    Box<SocketAddr>,
+);
+
 /// The single-threaded io_uring engine: the SQ/CQ rings, the listener
 /// state, the accepted-connection scratch, the vectored-op parking.
 #[allow(clippy::struct_field_names)]
@@ -103,11 +114,9 @@ pub struct UringEngine {
     udp_ring: Option<crate::udpring::UdpRing>,
     /// The per-socket msghdr + the name storage for the UDP ops (the
     /// stable addresses: the kernel writes the source into msg_name).
-    udp_msghdrs: HashMap<u64, (libc::msghdr, Box<[u8; 128]>, Box<libc::iovec>), FastHashBuilder>,
-    /// The armed socket's fd per token (the multishot re-arm needs it).
-    udp_recv_fd: HashMap<u64, RawFd, FastHashBuilder>,
+    udp_msghdrs: HashMap<u64, UdpMsgHdr, FastHashBuilder>,
     /// The parked outgoing datagrams: the token bits -> (msghdr, iov, name, dest).
-    udp_out: HashMap<u64, (libc::msghdr, Box<[libc::iovec]>, Box<[u8; 128]>, Box<SocketAddr>), FastHashBuilder>,
+    udp_out: HashMap<u64, UdpOut, FastHashBuilder>,
     /// Slot base pointers (registered as kernel fixed buffers).
     slot_bases: Vec<*mut u8>,
     buf_size: usize,
@@ -236,7 +245,8 @@ impl UringEngine {
         // The UDP provided-buffer rings require the ring to be created in
         // the R_DISABLED state (the registrations happen before the enable;
         // an active ring rejects them with EINVAL on kernel 6.8).
-        if flags.udp_ring.is_some() {
+        let r_disabled = flags.udp_ring.is_some();
+        if r_disabled {
             bld.setup_r_disabled();
         }
         let build = bld.build(entries);
@@ -257,8 +267,12 @@ impl UringEngine {
         }
         // the enable: the R_DISABLED ring activates after the registrations
         // (the buffer rings, the registered files) — the ops before this
-        // would fail with E PERM/EINVAL
-        unsafe { ring.submitter().register_enable_rings() }?;
+        // would fail with E PERM/EINVAL. An ACTIVE ring rejects the enable
+        // itself (EBADFD, seen on kernel 7.3), so it is only called for the
+        // R_DISABLED setup.
+        if r_disabled {
+            ring.submitter().register_enable_rings()?;
+        }
         let (slot_bases, buf_size) = match pool {
             Some(pool) => {
                 // Base addresses only (no dereference); slots outlive the ring.
@@ -291,7 +305,6 @@ impl UringEngine {
             multishot_accept: flags.multishot_accept,
             udp_ring: None,
             udp_msghdrs: HashMap::with_hasher(FastHashBuilder),
-            udp_recv_fd: HashMap::with_hasher(FastHashBuilder),
             udp_out: HashMap::with_hasher(FastHashBuilder),
             slot_bases,
             buf_size,
@@ -739,7 +752,11 @@ impl Engine for UringEngine {
     fn udp_bind(&mut self, local: SocketAddr, token: Token) -> io::Result<RawFd> {
         use socket2::{Domain, Protocol, Socket, Type};
         let sock = Socket::new(
-            if local.is_ipv4() { Domain::IPV4 } else { Domain::IPV6 },
+            if local.is_ipv4() {
+                Domain::IPV4
+            } else {
+                Domain::IPV6
+            },
             Type::DGRAM,
             Some(Protocol::UDP),
         )?;
@@ -783,7 +800,10 @@ impl Engine for UringEngine {
             (
                 msghdr,
                 Box::new([0u8; 128]),
-                Box::new(libc::iovec { iov_base: std::ptr::null_mut(), iov_len: 0 }),
+                Box::new(libc::iovec {
+                    iov_base: std::ptr::null_mut(),
+                    iov_len: 0,
+                }),
             ),
         );
         self.push(entry, token);
@@ -802,11 +822,15 @@ impl Engine for UringEngine {
         // the V4/V6 sockaddr: the unified storage (the sockaddr_storage-
         // shaped 128-byte buffer), so both arms produce the same type
         let mut name = Box::new(match dest {
+            // SAFETY: `st` is fully initialised field by field; the copy
+            // stays within the 128-byte storage (sockaddr_in fits).
             SocketAddr::V4(v4) => unsafe {
                 let mut st: libc::sockaddr_in = std::mem::zeroed();
                 st.sin_family = libc::AF_INET as _;
                 st.sin_port = u16::from_be_bytes(v4.port().to_be_bytes());
-                st.sin_addr = libc::in_addr { s_addr: u32::from_ne_bytes(v4.ip().octets()) };
+                st.sin_addr = libc::in_addr {
+                    s_addr: u32::from_ne_bytes(v4.ip().octets()),
+                };
                 let mut buf = [0u8; 128];
                 std::ptr::copy_nonoverlapping(
                     (&st as *const libc::sockaddr_in).cast::<u8>(),
@@ -815,11 +839,15 @@ impl Engine for UringEngine {
                 );
                 buf
             },
+            // SAFETY: `st` is fully initialised field by field; the copy
+            // stays within the 128-byte storage (sockaddr_in6 fits).
             SocketAddr::V6(v6) => unsafe {
                 let mut st: libc::sockaddr_in6 = std::mem::zeroed();
                 st.sin6_family = libc::AF_INET6 as _;
                 st.sin6_port = u16::from_be_bytes(v6.port().to_be_bytes());
-                st.sin6_addr = libc::in6_addr { s6_addr: v6.ip().octets() };
+                st.sin6_addr = libc::in6_addr {
+                    s6_addr: v6.ip().octets(),
+                };
                 let mut buf = [0u8; 128];
                 std::ptr::copy_nonoverlapping(
                     (&st as *const libc::sockaddr_in6).cast::<u8>(),
@@ -833,6 +861,8 @@ impl Engine for UringEngine {
             iov_base: data.as_ptr() as *mut u8 as *mut libc::c_void,
             iov_len: data.len(),
         }]);
+        // SAFETY: msghdr is a plain C struct; all-zero is its valid empty
+        // state, and every pointer field is set below before submission.
         let mut msghdr: libc::msghdr = unsafe { std::mem::zeroed() };
         msghdr.msg_name = name.as_mut_ptr().cast();
         msghdr.msg_namelen = 128;
@@ -840,7 +870,7 @@ impl Engine for UringEngine {
         msghdr.msg_iovlen = 1;
         let entry = io_uring::opcode::SendMsg::new(Fd(fd), &msghdr).build();
         self.udp_out
-            .insert(token.bits(), (msghdr, iov, name, Box::new(dest.clone())));
+            .insert(token.bits(), (msghdr, iov, name, Box::new(*dest)));
         self.push(entry, token);
         Ok(Poll::Pending)
     }
