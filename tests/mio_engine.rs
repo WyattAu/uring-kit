@@ -121,6 +121,29 @@ fn inline_completion_still_delivers_a_cqe() {
 }
 
 #[test]
+fn udp_multishot_is_unsupported_not_missing() {
+    use std::net::SocketAddr;
+    let mut pool = BufferPool::new(2, 64).expect("pool");
+    let mut engine = MioEngine::new(&pool).expect("engine");
+    let tok = Token::new(Op::Read, 0, 0, 0);
+    let local: SocketAddr = "127.0.0.1:0".parse().expect("addr");
+    // engine-core 0.1.4 requires the UDP methods: the mio backend must
+    // answer with the documented Unsupported contract, not fail to build.
+    let err = engine
+        .udp_bind(local, tok)
+        .err()
+        .expect("mio has no provided-buffer UDP");
+    assert_eq!(err.kind(), std::io::ErrorKind::Unsupported);
+    let dest: SocketAddr = "127.0.0.1:9".parse().expect("addr");
+    let err = engine
+        .udp_send_to(tok, 0, &dest, b"x")
+        .err()
+        .expect("mio has no UDP send");
+    assert_eq!(err.kind(), std::io::ErrorKind::Unsupported);
+    engine.udp_return_buffers(0);
+}
+
+#[test]
 fn one_retry_drains_the_whole_accept_backlog() {
     use std::os::fd::AsRawFd;
     let pool = BufferPool::new(2, 64).expect("pool");

@@ -855,6 +855,33 @@ impl Engine for UringEngine {
     fn take_accepted(&mut self, fd: RawFd) -> Option<SocketAddr> {
         self.accepted.remove(&fd)
     }
+
+    // engine-core 0.1.4 requires the UDP methods on every Engine impl.
+    // The uring UDP substrate is not wired into the Engine surface yet,
+    // so keep the Unsupported contract the 0.1.5 defaults state.
+    fn udp_bind(&mut self, _local: SocketAddr, _token: Token) -> io::Result<RawFd> {
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "udp_bind unsupported on the io_uring backend",
+        ))
+    }
+
+    fn udp_send_to(
+        &mut self,
+        _token: Token,
+        _fd: RawFd,
+        _dest: &SocketAddr,
+        _data: &[u8],
+    ) -> io::Result<Poll> {
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "udp_send_to unsupported on the io_uring backend",
+        ))
+    }
+
+    fn udp_return_buffers(&mut self, _count: u32) {
+        // No provided buffers are ever handed out: udp_bind is unsupported.
+    }
 }
 
 fn parse_sockaddr(buf: &[u8; 128]) -> SocketAddr {

@@ -459,6 +459,27 @@ impl Engine for MioEngine {
         Err(unsupported("vectored writes"))
     }
 
+    // The UDP multishot path is provided-buffer based (io_uring-only):
+    // engine-core 0.1.4 requires these methods, so the mio backend states
+    // the unsupported contract explicitly instead of inheriting defaults.
+    fn udp_bind(&mut self, _local: SocketAddr, _token: Token) -> io::Result<RawFd> {
+        Err(unsupported("udp_bind"))
+    }
+
+    fn udp_send_to(
+        &mut self,
+        _token: Token,
+        _fd: RawFd,
+        _dest: &SocketAddr,
+        _data: &[u8],
+    ) -> io::Result<EnginePoll> {
+        Err(unsupported("udp_send_to"))
+    }
+
+    fn udp_return_buffers(&mut self, _count: u32) {
+        // No provided buffers are ever handed out: udp_bind is unsupported.
+    }
+
     fn close(&mut self, _token: Token, fd: RawFd) -> io::Result<EnginePoll> {
         let _ = self.poll.registry().deregister(&mut SourceFd(&fd));
         self.pending.remove(&fd);
