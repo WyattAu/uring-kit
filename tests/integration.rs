@@ -375,6 +375,19 @@ fn engine_fakes_implement_the_trait_seam() {
         fn poll(&mut self, _timeout: Option<Duration>, _out: &mut Vec<Cqe>) -> io::Result<()> {
             Ok(())
         }
+        fn udp_bind(&mut self, _local: SocketAddr, _t: Token) -> io::Result<RawFd> {
+            Err(io::Error::new(io::ErrorKind::Unsupported, "fake"))
+        }
+        fn udp_send_to(
+            &mut self,
+            _t: Token,
+            _fd: RawFd,
+            _dest: &SocketAddr,
+            _data: &[u8],
+        ) -> io::Result<Poll> {
+            Err(io::Error::new(io::ErrorKind::Unsupported, "fake"))
+        }
+        fn udp_return_buffers(&mut self, _count: u32) {}
         fn take_accepted(&mut self, _fd: RawFd) -> Option<SocketAddr> {
             None
         }
