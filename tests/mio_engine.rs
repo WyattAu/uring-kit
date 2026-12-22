@@ -119,3 +119,30 @@ fn inline_completion_still_delivers_a_cqe() {
     assert_eq!(cqe.result.as_ref().copied().expect("ok"), 4);
     drop(client);
 }
+
+#[test]
+fn one_retry_drains_the_whole_accept_backlog() {
+    use std::os::fd::AsRawFd;
+    let pool = BufferPool::new(2, 64).expect("pool");
+    let mut engine = MioEngine::new(&pool).expect("engine");
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
+    let addr = listener.local_addr().expect("addr");
+    let lfd = listener.as_raw_fd();
+    let lt = Token::new(Op::Accept, 0, 0, 0);
+    engine.add_listener(lfd, lt).expect("listen");
+
+    // Two connections queued before the first poll.
+    let _c1 = std::net::TcpStream::connect(addr).expect("c1");
+    let _c2 = std::net::TcpStream::connect(addr).expect("c2");
+    let mut out = Vec::new();
+    engine
+        .poll(Some(Duration::from_secs(2)), &mut out)
+        .expect("poll");
+
+    // A single retry drains both accepted connections into the map.
+    let mut accepted = 0;
+    while let Some(_) = engine.accept(lfd, lt).expect("accept") {
+        accepted += 1;
+    }
+    assert_eq!(accepted, 2, "the backlog must be drained in one round");
+}

@@ -196,21 +196,31 @@ impl MioEngine {
                     // Stay armed: readiness refires when data remains.
                     blocked.push(Pending::Splice { from, to, token });
                 }
-                Pending::Accept { bits } => match self.try_accept(fd) {
-                    Ok(Some((cfd, addr))) => {
-                        self.accepted.insert(cfd, addr);
-                        out.push(Cqe {
-                            token: Token::from_bits(bits),
-                            result: Ok(cfd as u32),
-                        });
-                        blocked.push(Pending::Accept { bits });
+                Pending::Accept { bits } => {
+                    // Drain the whole backlog: a persistent accept is
+                    // non-blocking and must not need one event per
+                    // connection.
+                    loop {
+                        match self.try_accept(fd) {
+                            Ok(Some((cfd, addr))) => {
+                                self.accepted.insert(cfd, addr);
+                                out.push(Cqe {
+                                    token: Token::from_bits(bits),
+                                    result: Ok(cfd as u32),
+                                });
+                            }
+                            Ok(None) => break,
+                            Err(e) => {
+                                out.push(Cqe {
+                                    token: Token::from_bits(bits),
+                                    result: Err(e),
+                                });
+                                break;
+                            }
+                        }
                     }
-                    Ok(None) => blocked.push(Pending::Accept { bits }),
-                    Err(e) => out.push(Cqe {
-                        token: Token::from_bits(bits),
-                        result: Err(e),
-                    }),
-                },
+                    blocked.push(Pending::Accept { bits });
+                }
             }
         }
         if !blocked.is_empty() {
@@ -339,6 +349,14 @@ impl Engine for MioEngine {
     }
 
     fn add_listener(&mut self, fd: RawFd, token: Token) -> io::Result<()> {
+        // The accept drain loop requires a nonblocking listener; the
+        // engine guarantees it rather than trusting every caller.
+        // SAFETY: plain fcntl on a caller-owned, live descriptor.
+        let flags = unsafe { libc::fcntl(fd, libc::F_GETFL) };
+        if flags >= 0 {
+            // SAFETY: same descriptor; setting O_NONBLOCK is additive.
+            unsafe { libc::fcntl(fd, libc::F_SETFL, flags | libc::O_NONBLOCK) };
+        }
         self.register(fd)?;
         self.pending
             .entry(fd)
@@ -564,6 +582,18 @@ impl Engine for MioEngine {
     fn poll(&mut self, timeout: Option<Duration>, out: &mut Vec<Cqe>) -> io::Result<()> {
         // Inline-completed ops first: their CQEs are already owed.
         out.extend(self.ready.drain(..));
+        // Persistent accepts are retried every round: they are
+        // non-blocking, and a readiness edge may have been lost (or
+        // missed while another op re-registered the fd).
+        let listener_fds: Vec<RawFd> = self
+            .pending
+            .iter()
+            .filter(|(_, ops)| ops.iter().any(|o| matches!(o, Pending::Accept { .. })))
+            .map(|(fd, _)| *fd)
+            .collect();
+        for fd in listener_fds {
+            self.retry(fd, out);
+        }
         if !out.is_empty() {
             return Ok(());
         }
