@@ -3,6 +3,20 @@
 All notable changes to this project are documented here. Format: [Keep a
 Changelog](https://keepachangelog.com/): versions follow [semver](https://semver.org).
 
+## [0.2.8] - 2026-12-22
+
+### Fixed
+
+- `MioEngine` and `UringEngine` now state `udp_bind`, `udp_send_to` and
+  `udp_return_buffers` explicitly. `estate-engine-core` 0.1.4 requires
+  them on every `Engine` impl (0.1.5 only added defaults), so the crate
+  failed to build against a 0.1.4 lock (the E0407/E0046 class that made
+  executor-kit pin `uring-kit =0.2.1`). The mio backend reports them as
+  unsupported; the io_uring backend keeps the Unsupported contract until
+  its UDP substrate is wired into the Engine surface.
+- `tests/integration.rs`'s `FakeEngine` implements the same three
+  methods, so the suite builds against 0.1.4.
+
 ## [0.1.0] - 2026-10-02
 
 ### Added
