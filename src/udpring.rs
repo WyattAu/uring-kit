@@ -322,19 +322,26 @@ mod tests {
         // SAFETY: no io_uring instance — the arm is pure memory init.
         unsafe { ring.arm_all() };
         // the buffers: the payload pointers land in the slab
+        // SAFETY: the ring was just created with 64 entries; bid 0 is in
+        // range and the requested length fits the entry size.
         let (p0, l0) = unsafe { ring.buf_ptr(0, 100) };
         assert_eq!(l0, 100);
+        // SAFETY: bid 1 is in range of the fresh 64-entry ring.
         let (p1, _) = unsafe { ring.buf_ptr(1, 100) };
         assert_eq!(p1 as usize - p0 as usize, 2048);
         // the tail wraps: the return of 10 buffers advances 10
+        // SAFETY: exactly the 10 buffers armed above are returned.
         unsafe { ring.return_bufs(10) };
         assert_eq!(ring.tail, 74);
         // the return of the rest: the tail free-runs (128 = 64 + 10 + 54;
         // the descriptor indices masked into the table)
+        // SAFETY: the remaining 54 armed buffers are returned.
         unsafe { ring.return_bufs(54) };
         assert_eq!(ring.tail, 128);
         // the bid mask: the bid 65 clamps to the entry 1
+        // SAFETY: bid 65 masks onto entry 1 in the 64-entry ring.
         let (p65, _) = unsafe { ring.buf_ptr(65, 50) };
+        // SAFETY: bid 1 is in range.
         let (p1, _) = unsafe { ring.buf_ptr(1, 50) };
         assert_eq!(p65, p1);
     }
