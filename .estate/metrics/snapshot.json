@@ -1,0 +1,241 @@
+{
+  "data": {
+    "collected_at": "2026-12-24T14:45:18Z",
+    "commit": "8ffb9da",
+    "families": {
+      "cargo": {
+        "data": {
+          "crate": "uring-kit",
+          "downloads": 1479,
+          "downloads_recent": 1479,
+          "source": "https://crates.io/crates/uring-kit",
+          "status": "ok",
+          "version_local": "0.2.8",
+          "version_published": "0.2.7",
+          "workspace_crates": 1
+        },
+        "fmt": "estate.data",
+        "kind": "estate.metrics.cargo",
+        "updated_at": "2026-12-24T14:45:11Z",
+        "ver": 1
+      },
+      "ci": {
+        "data": {
+          "last_failure": {
+            "at": "2026-12-23T11:42:03Z",
+            "workflow": "vet-reconcile"
+          },
+          "pass_rate": 0.417,
+          "repo": "WyattAu/uring-kit",
+          "runs_completed": 60,
+          "runs_success": 25,
+          "source": "https://github.com/WyattAu/uring-kit/actions",
+          "status": "ok",
+          "window_days": 30
+        },
+        "fmt": "estate.data",
+        "kind": "estate.metrics.ci",
+        "updated_at": "2026-12-24T14:45:14Z",
+        "ver": 1
+      },
+      "code": {
+        "data": {
+          "edition": "2021",
+          "features": 3,
+          "files": 19,
+          "lines": 4736,
+          "msrv": "1.85",
+          "source": "source scan + Cargo.toml",
+          "status": "ok",
+          "unsafe_blocks": 113,
+          "unwrap_expect": 218
+        },
+        "fmt": "estate.data",
+        "kind": "estate.metrics.code",
+        "updated_at": "2026-12-24T14:45:17Z",
+        "ver": 1
+      },
+      "competitors": {
+        "data": {
+          "rows": [
+            {
+              "crate": "uring-kit",
+              "direct_deps": 7,
+              "downloads": 1479,
+              "github": "WyattAu/uring-kit",
+              "license": "Apache-2.0",
+              "msrv": "n/a",
+              "no_std_support": false,
+              "open_issues": 7,
+              "stars": 1,
+              "version": "0.2.7",
+              "wasm_support": false
+            }
+          ],
+          "set": [],
+          "source": "crates.io API + GitHub API + raw manifests",
+          "status": "ok"
+        },
+        "fmt": "estate.data",
+        "kind": "estate.metrics.competitors",
+        "updated_at": "2026-12-24T14:45:17Z",
+        "ver": 1
+      },
+      "docs": {
+        "data": {
+          "by_kind": {},
+          "by_status": {},
+          "registered": 0,
+          "source": "front matter scan (doc-format v1)",
+          "status": "ok",
+          "unregistered": 6
+        },
+        "fmt": "estate.data",
+        "kind": "estate.metrics.docs",
+        "updated_at": "2026-12-24T14:45:17Z",
+        "ver": 1
+      },
+      "git": {
+        "data": {
+          "commits_90d": 57,
+          "contributors": 2,
+          "last_commit_age_days": 2,
+          "source": "git log/shortlog/tag",
+          "status": "ok",
+          "tags": 0
+        },
+        "fmt": "estate.data",
+        "kind": "estate.metrics.git",
+        "updated_at": "2026-12-24T14:45:17Z",
+        "ver": 1
+      },
+      "graph": {
+        "data": {
+          "deps_direct": 10,
+          "duplicate_crates": 1,
+          "duplicates": [
+            {
+              "crate": "syn",
+              "versions": 2
+            }
+          ],
+          "lock_packages": 82,
+          "source": "Cargo.lock",
+          "status": "ok"
+        },
+        "fmt": "estate.data",
+        "kind": "estate.metrics.graph",
+        "updated_at": "2026-12-24T14:45:17Z",
+        "ver": 1
+      },
+      "platform": {
+        "data": {
+          "async_runtime": "sync",
+          "ci_os_runners": 3,
+          "crate_type": [
+            "lib"
+          ],
+          "edition": "2021",
+          "msrv": "1.85",
+          "no_std": false,
+          "source": "Cargo.toml + source scan + CI config",
+          "status": "ok",
+          "wasm_ci_tested": false
+        },
+        "fmt": "estate.data",
+        "kind": "estate.metrics.platform",
+        "updated_at": "2026-12-24T14:45:17Z",
+        "ver": 1
+      },
+      "security": {
+        "data": {
+          "advisories": [
+            {
+              "id": "RUSTSEC-2026-0649",
+              "package": "serde_json",
+              "title": "Deserializing RawValue from Map skips JSON validation"
+            },
+            {
+              "id": "RUSTSEC-2026-0650",
+              "package": "serde_json",
+              "title": "Parsing Value from untrusted input can overflow stack"
+            },
+            {
+              "id": "RUSTSEC-2026-0659",
+              "package": "serde_json",
+              "title": "Deserialization of `bool` in a map key can produce non-UTF-8 error message"
+            }
+          ],
+          "advisories_open": 3,
+          "source": "cargo audit (uring-kit)",
+          "status": "ok"
+        },
+        "fmt": "estate.data",
+        "kind": "estate.metrics.security",
+        "updated_at": "2026-12-24T14:45:16Z",
+        "ver": 1
+      },
+      "size": {
+        "data": {
+          "dir": "/home/wyatt/dev/src/github.com/WyattAu/uring-kit/target/release",
+          "status": "not-built"
+        },
+        "fmt": "estate.data",
+        "kind": "estate.metrics.size",
+        "updated_at": "2026-12-24T14:45:17Z",
+        "ver": 1
+      }
+    },
+    "history": {},
+    "metrics": [
+      {
+        "label": "measured",
+        "name": "cargo.version.published",
+        "source": "https://crates.io/crates/uring-kit",
+        "unit": "text",
+        "value": "0.2.7"
+      },
+      {
+        "label": "measured",
+        "name": "cargo.downloads",
+        "source": "https://crates.io/crates/uring-kit",
+        "unit": "count",
+        "value": 1479
+      },
+      {
+        "label": "measured",
+        "name": "workspace.crate_count",
+        "source": "cargo metadata",
+        "unit": "count",
+        "value": 1
+      },
+      {
+        "label": "measured",
+        "name": "ci.pass_rate.30d",
+        "source": "https://github.com/WyattAu/uring-kit/actions",
+        "unit": "ratio",
+        "value": 0.417
+      },
+      {
+        "label": "measured",
+        "name": "ci.runs_completed.30d",
+        "source": "https://github.com/WyattAu/uring-kit/actions",
+        "unit": "count",
+        "value": 60
+      },
+      {
+        "label": "measured",
+        "name": "security.advisories.open",
+        "source": "cargo audit",
+        "unit": "count",
+        "value": 3
+      }
+    ],
+    "repo": "uring-kit",
+    "repo_slug": "WyattAu/uring-kit"
+  },
+  "fmt": "estate.data",
+  "kind": "estate.metrics.snapshot",
+  "updated_at": "2026-12-24T14:45:18Z",
+  "ver": 1
+}
