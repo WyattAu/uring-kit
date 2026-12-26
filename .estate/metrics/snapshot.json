@@ -1,13 +1,13 @@
 {
   "data": {
-    "collected_at": "2026-12-26T13:03:10Z",
-    "commit": "94688f6",
+    "collected_at": "2026-12-26T20:11:22Z",
+    "commit": "8a89d82",
     "families": {
       "cargo": {
         "data": {
           "crate": "uring-kit",
-          "downloads": 1538,
-          "downloads_recent": 1538,
+          "downloads": 1539,
+          "downloads_recent": 1539,
           "source": "https://crates.io/crates/uring-kit",
           "status": "ok",
           "version_local": "0.2.8",
@@ -16,14 +16,14 @@
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.cargo",
-        "updated_at": "2026-12-26T13:03:05Z",
+        "updated_at": "2026-12-26T20:11:18Z",
         "ver": 1
       },
       "ci": {
         "data": {
           "last_failure": {
-            "at": "2026-12-25T20:32:41Z",
-            "workflow": "Dependabot Updates"
+            "at": "2026-12-26T13:04:38Z",
+            "workflow": "ci"
           },
           "pass_rate": 0.4,
           "repo": "WyattAu/uring-kit",
@@ -35,7 +35,7 @@
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.ci",
-        "updated_at": "2026-12-26T13:03:06Z",
+        "updated_at": "2026-12-26T20:11:19Z",
         "ver": 1
       },
       "code": {
@@ -52,7 +52,7 @@
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.code",
-        "updated_at": "2026-12-26T13:03:08Z",
+        "updated_at": "2026-12-26T20:11:21Z",
         "ver": 1
       },
       "competitors": {
@@ -61,7 +61,7 @@
             {
               "crate": "uring-kit",
               "direct_deps": 7,
-              "downloads": 1538,
+              "downloads": 1539,
               "github": "WyattAu/uring-kit",
               "license": "Apache-2.0",
               "msrv": "n/a",
@@ -78,7 +78,7 @@
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.competitors",
-        "updated_at": "2026-12-26T13:03:09Z",
+        "updated_at": "2026-12-26T20:11:22Z",
         "ver": 1
       },
       "docs": {
@@ -92,21 +92,21 @@
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.docs",
-        "updated_at": "2026-12-26T13:03:09Z",
+        "updated_at": "2026-12-26T20:11:22Z",
         "ver": 1
       },
       "git": {
         "data": {
-          "commits_90d": 59,
+          "commits_90d": 60,
           "contributors": 2,
-          "last_commit_age_days": 1,
+          "last_commit_age_days": 0,
           "source": "git log/shortlog/tag",
           "status": "ok",
           "tags": 0
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.git",
-        "updated_at": "2026-12-26T13:03:09Z",
+        "updated_at": "2026-12-26T20:11:22Z",
         "ver": 1
       },
       "graph": {
@@ -125,7 +125,7 @@
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.graph",
-        "updated_at": "2026-12-26T13:03:09Z",
+        "updated_at": "2026-12-26T20:11:22Z",
         "ver": 1
       },
       "platform": {
@@ -144,7 +144,7 @@
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.platform",
-        "updated_at": "2026-12-26T13:03:08Z",
+        "updated_at": "2026-12-26T20:11:21Z",
         "ver": 1
       },
       "security": {
@@ -172,7 +172,7 @@
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.security",
-        "updated_at": "2026-12-26T13:03:08Z",
+        "updated_at": "2026-12-26T20:11:21Z",
         "ver": 1
       },
       "size": {
@@ -182,7 +182,7 @@
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.size",
-        "updated_at": "2026-12-26T13:03:09Z",
+        "updated_at": "2026-12-26T20:11:22Z",
         "ver": 1
       }
     },
@@ -200,7 +200,7 @@
         "name": "cargo.downloads",
         "source": "https://crates.io/crates/uring-kit",
         "unit": "count",
-        "value": 1538
+        "value": 1539
       },
       {
         "label": "measured",
@@ -236,6 +236,6 @@
   },
   "fmt": "estate.data",
   "kind": "estate.metrics.snapshot",
-  "updated_at": "2026-12-26T13:03:10Z",
+  "updated_at": "2026-12-26T20:11:22Z",
   "ver": 1
 }

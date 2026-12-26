@@ -40,7 +40,7 @@ works).
 <table>
 <tr><th>metric</th><th>value</th><th>Δ</th></tr>
 <tr><td>cargo.version.published</td><td>0.2.7</td><td></td></tr>
-<tr><td>downloads</td><td>1,538</td><td></td></tr>
+<tr><td>downloads</td><td>1,539</td><td></td></tr>
 <tr><td>crate_count</td><td>1</td><td></td></tr>
 <tr><td>ci.pass_rate.30d</td><td>40.0 %</td><td></td></tr>
 <tr><td>ci.runs_completed.30d</td><td>60</td><td></td></tr>
@@ -63,7 +63,7 @@ works).
 
 | Crate | Version | Downloads | Stars | Issues | MSRV | Deps | wasm | no_std |
 |---|---|---|---|---|---|---|---|---|
-| uring-kit | 0.2.7 | 1538 | 1 | 7 | n/a | 7 | false | false |
+| uring-kit | 0.2.7 | 1539 | 1 | 7 | n/a | 7 | false | false |
 </details>
 
 <details>
@@ -72,7 +72,7 @@ works).
 
 | Crate | Version | Downloads | Stars | Issues | MSRV | Deps | wasm | no_std |
 |---|---|---|---|---|---|---|---|---|
-| uring-kit | 0.2.7 | 1538 | 1 | 7 | n/a | 7 | false | false |
+| uring-kit | 0.2.7 | 1539 | 1 | 7 | n/a | 7 | false | false |
 </details>
 <!-- estate-metrics managed: end -->
 
