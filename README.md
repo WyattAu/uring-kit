@@ -40,11 +40,23 @@ works).
 <table>
 <tr><th>metric</th><th>value</th><th>Δ</th></tr>
 <tr><td>cargo.version.published</td><td>0.2.7</td><td></td></tr>
-<tr><td>downloads</td><td>1,539</td><td></td></tr>
-<tr><td>crate_count</td><td>1</td><td></td></tr>
-<tr><td>ci.pass_rate.30d</td><td>40.0 %</td><td></td></tr>
-<tr><td>ci.runs_completed.30d</td><td>60</td><td></td></tr>
-<tr><td>security.advisories.open</td><td>3</td><td></td></tr>
+<tr><td>downloads</td><td>1,539</td><td><sub>↑</sub></td></tr>
+<tr><td>crate_count</td><td>1</td><td><sub>=</sub></td></tr>
+<tr><td>ci.pass_rate.30d</td><td>40.0 %</td><td><sub>=</sub></td></tr>
+<tr><td>ci.runs_completed.30d</td><td>60</td><td><sub>=</sub></td></tr>
+<tr><td>security.advisories.open</td><td>3</td><td><sub>=</sub></td></tr>
+<tr><td>bench.buffer-pool-take-release.p50</td><td>0.0016640936292054403</td><td></td></tr>
+<tr><td>bench.buffer-pool-take-release.p95</td><td>0.00191421175045427</td><td></td></tr>
+<tr><td>bench.buffer-pool-take-release.p99</td><td>0.0022303641417322833</td><td></td></tr>
+<tr><td>bench.relay-spsc-handoff.p50</td><td>0.001380993723344331</td><td></td></tr>
+<tr><td>bench.relay-spsc-handoff.p95</td><td>0.0019363900012436264</td><td></td></tr>
+<tr><td>bench.relay-spsc-handoff.p99</td><td>0.0021658601307189542</td><td></td></tr>
+<tr><td>bench.ring-op-roundtrip.write-read-fixed-32b.p50</td><td>0.0012399232512036252</td><td></td></tr>
+<tr><td>bench.ring-op-roundtrip.write-read-fixed-32b.p95</td><td>0.0017421390965732086</td><td></td></tr>
+<tr><td>bench.ring-op-roundtrip.write-read-fixed-32b.p99</td><td>0.0018966569500074172</td><td></td></tr>
+<tr><td>bench.splice-pump.pipe-to-devnull-64k.p50</td><td>0.007346932954545454</td><td></td></tr>
+<tr><td>bench.splice-pump.pipe-to-devnull-64k.p95</td><td>0.009659925731895225</td><td></td></tr>
+<tr><td>bench.splice-pump.pipe-to-devnull-64k.p99</td><td>0.009929330253353205</td><td></td></tr>
 </table>
 </td>
 <td valign="top">
@@ -64,6 +76,17 @@ works).
 | Crate | Version | Downloads | Stars | Issues | MSRV | Deps | wasm | no_std |
 |---|---|---|---|---|---|---|---|---|
 | uring-kit | 0.2.7 | 1539 | 1 | 7 | n/a | 7 | false | false |
+</details>
+
+<details>
+<summary><b>Benchmarks</b> (p50 / p95 / p99, ms per iter)</summary>
+
+| Bench | p50 | p95 | p99 | p99.9 | mean | samples |
+|---|---|---|---|---|---|---|
+| buffer-pool-take-release | 0.001664 | 0.001914 | 0.002230 | 0.002410 | 0.001626 | 100 |
+| relay-spsc-handoff | 0.001381 | 0.001936 | 0.002166 | 0.002340 | 0.001459 | 100 |
+| ring-op-roundtrip.write-read-fixed-32b | 0.001240 | 0.001742 | 0.001897 | 0.001952 | 0.001296 | 100 |
+| splice-pump.pipe-to-devnull-64k | 0.007347 | 0.009660 | 0.009929 | 0.010131 | 0.007558 | 100 |
 </details>
 
 <details>
