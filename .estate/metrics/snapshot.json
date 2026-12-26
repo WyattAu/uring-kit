@@ -1,13 +1,13 @@
 {
   "data": {
-    "collected_at": "2026-12-24T14:45:18Z",
-    "commit": "8ffb9da",
+    "collected_at": "2026-12-26T13:03:10Z",
+    "commit": "94688f6",
     "families": {
       "cargo": {
         "data": {
           "crate": "uring-kit",
-          "downloads": 1479,
-          "downloads_recent": 1479,
+          "downloads": 1538,
+          "downloads_recent": 1538,
           "source": "https://crates.io/crates/uring-kit",
           "status": "ok",
           "version_local": "0.2.8",
@@ -16,26 +16,26 @@
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.cargo",
-        "updated_at": "2026-12-24T14:45:11Z",
+        "updated_at": "2026-12-26T13:03:05Z",
         "ver": 1
       },
       "ci": {
         "data": {
           "last_failure": {
-            "at": "2026-12-23T11:42:03Z",
-            "workflow": "vet-reconcile"
+            "at": "2026-12-25T20:32:41Z",
+            "workflow": "Dependabot Updates"
           },
-          "pass_rate": 0.417,
+          "pass_rate": 0.4,
           "repo": "WyattAu/uring-kit",
           "runs_completed": 60,
-          "runs_success": 25,
+          "runs_success": 24,
           "source": "https://github.com/WyattAu/uring-kit/actions",
           "status": "ok",
           "window_days": 30
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.ci",
-        "updated_at": "2026-12-24T14:45:14Z",
+        "updated_at": "2026-12-26T13:03:06Z",
         "ver": 1
       },
       "code": {
@@ -52,7 +52,7 @@
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.code",
-        "updated_at": "2026-12-24T14:45:17Z",
+        "updated_at": "2026-12-26T13:03:08Z",
         "ver": 1
       },
       "competitors": {
@@ -61,7 +61,7 @@
             {
               "crate": "uring-kit",
               "direct_deps": 7,
-              "downloads": 1479,
+              "downloads": 1538,
               "github": "WyattAu/uring-kit",
               "license": "Apache-2.0",
               "msrv": "n/a",
@@ -78,7 +78,7 @@
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.competitors",
-        "updated_at": "2026-12-24T14:45:17Z",
+        "updated_at": "2026-12-26T13:03:09Z",
         "ver": 1
       },
       "docs": {
@@ -92,21 +92,21 @@
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.docs",
-        "updated_at": "2026-12-24T14:45:17Z",
+        "updated_at": "2026-12-26T13:03:09Z",
         "ver": 1
       },
       "git": {
         "data": {
-          "commits_90d": 57,
+          "commits_90d": 59,
           "contributors": 2,
-          "last_commit_age_days": 2,
+          "last_commit_age_days": 1,
           "source": "git log/shortlog/tag",
           "status": "ok",
           "tags": 0
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.git",
-        "updated_at": "2026-12-24T14:45:17Z",
+        "updated_at": "2026-12-26T13:03:09Z",
         "ver": 1
       },
       "graph": {
@@ -125,7 +125,7 @@
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.graph",
-        "updated_at": "2026-12-24T14:45:17Z",
+        "updated_at": "2026-12-26T13:03:09Z",
         "ver": 1
       },
       "platform": {
@@ -144,7 +144,7 @@
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.platform",
-        "updated_at": "2026-12-24T14:45:17Z",
+        "updated_at": "2026-12-26T13:03:08Z",
         "ver": 1
       },
       "security": {
@@ -172,7 +172,7 @@
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.security",
-        "updated_at": "2026-12-24T14:45:16Z",
+        "updated_at": "2026-12-26T13:03:08Z",
         "ver": 1
       },
       "size": {
@@ -182,7 +182,7 @@
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.size",
-        "updated_at": "2026-12-24T14:45:17Z",
+        "updated_at": "2026-12-26T13:03:09Z",
         "ver": 1
       }
     },
@@ -200,7 +200,7 @@
         "name": "cargo.downloads",
         "source": "https://crates.io/crates/uring-kit",
         "unit": "count",
-        "value": 1479
+        "value": 1538
       },
       {
         "label": "measured",
@@ -214,7 +214,7 @@
         "name": "ci.pass_rate.30d",
         "source": "https://github.com/WyattAu/uring-kit/actions",
         "unit": "ratio",
-        "value": 0.417
+        "value": 0.4
       },
       {
         "label": "measured",
@@ -236,6 +236,6 @@
   },
   "fmt": "estate.data",
   "kind": "estate.metrics.snapshot",
-  "updated_at": "2026-12-24T14:45:18Z",
+  "updated_at": "2026-12-26T13:03:10Z",
   "ver": 1
 }
