@@ -20,6 +20,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@89b12181fb390509a0842a86cc55eeb8eb928c1d # stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
+      - name: Clone patched sibling (engine-core)
+        run: git clone --depth 1 https://github.com/WyattAu/engine-core ../engine-core
+
       - name: Run criterion benches
         run: cargo bench --bench ops_bench -- --save-baseline collect
 
