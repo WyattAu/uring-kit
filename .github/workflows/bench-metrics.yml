@@ -1,0 +1,48 @@
+# Weekly bench metrics: run criterion benches on the standard runner,
+# convert to percentile summary, commit to .estate/bench/summary.json.
+# The daily estate-metrics ingest reads that file (no D1 credentials
+# needed in CI). Percentiles are comparable across runs because every
+# run lands on the same ubuntu-latest runner class.
+name: bench-metrics
+on:
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: dtolnay/rust-toolchain@2f23094580934550665656a20a304b836fc9c39b # 1.85.0
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Run criterion benches
+        run: cargo bench --bench ops_bench -- --save-baseline collect
+
+      - name: Install estate-metrics CLI
+        run: |
+          git clone --depth 1 https://github.com/WyattAu/estate-metrics /tmp/estate-metrics
+          cargo install --locked --path /tmp/estate-metrics/crates/metrics-cli --root "$HOME/.local"
+
+      - name: Build bench summary
+        run: |
+          mkdir -p .estate/bench
+          "$HOME/.local/bin/estate-metrics" collect bench --repo . \
+            | jq '.data.benches' > .estate/bench/summary.json
+          jq -e 'type == "array"' .estate/bench/summary.json >/dev/null
+
+      - name: Commit summary
+        run: |
+          git config user.name "estate-metrics bot"
+          git config user.email "bot@wyattau.com"
+          git add .estate/bench/summary.json
+          if git diff --cached --quiet; then
+            echo "no bench changes"
+          else
+            git commit -m "metrics: weekly bench summary (criterion percentiles)"
+            git push
+          fi
