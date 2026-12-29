@@ -131,14 +131,12 @@ fn udp_multishot_is_unsupported_not_missing() {
     // answer with the documented Unsupported contract, not fail to build.
     let err = engine
         .udp_bind(local, tok)
-        .err()
-        .expect("mio has no provided-buffer UDP");
+        .expect_err("mio has no provided-buffer UDP");
     assert_eq!(err.kind(), std::io::ErrorKind::Unsupported);
     let dest: SocketAddr = "127.0.0.1:9".parse().expect("addr");
     let err = engine
         .udp_send_to(tok, 0, &dest, b"x")
-        .err()
-        .expect("mio has no UDP send");
+        .expect_err("mio has no UDP send");
     assert_eq!(err.kind(), std::io::ErrorKind::Unsupported);
     engine.udp_return_buffers(0);
 }
@@ -164,7 +162,7 @@ fn one_retry_drains_the_whole_accept_backlog() {
 
     // A single retry drains both accepted connections into the map.
     let mut accepted = 0;
-    while let Some(_) = engine.accept(lfd, lt).expect("accept") {
+    while engine.accept(lfd, lt).expect("accept").is_some() {
         accepted += 1;
     }
     assert_eq!(accepted, 2, "the backlog must be drained in one round");

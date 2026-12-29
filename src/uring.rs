@@ -80,6 +80,17 @@ struct Listener {
 /// large margin (the accept rate scales ~8x vs single-accept re-arm).
 pub const ACCEPT_CONCURRENCY: usize = 8;
 
+/// Owned storage for one in-flight UDP send (msghdr + iovec + name + dest).
+type UdpOut = (
+    libc::msghdr,
+    Box<[libc::iovec]>,
+    Box<[u8; 128]>,
+    Box<SocketAddr>,
+);
+
+/// Owned per-socket msghdr for one armed UDP recv (msghdr + name + iovec).
+type UdpMsghdr = (libc::msghdr, Box<[u8; 128]>, Box<libc::iovec>);
+
 /// The single-threaded io_uring engine: the SQ/CQ rings, the listener
 /// state, the accepted-connection scratch, the vectored-op parking.
 #[allow(clippy::struct_field_names)]
@@ -94,21 +105,15 @@ pub struct UringEngine {
     /// accept CQE's result IS the slot; register_conn is never called.
     accept_allocates: bool,
     /// The UDP provided-buffer ring (the recv side), if attached.
+    #[allow(dead_code)] // dormant until the UDP substrate wires into Engine
     udp_ring: Option<crate::udpring::UdpRing>,
     /// The per-socket msghdr + the name storage for the UDP ops (the
     /// stable addresses: the kernel writes the source into msg_name).
-    udp_msghdrs: HashMap<u64, (libc::msghdr, Box<[u8; 128]>, Box<libc::iovec>), FastHashBuilder>,
+    #[allow(dead_code)] // dormant until the UDP substrate wires into Engine
+    udp_msghdrs: HashMap<u64, UdpMsghdr, FastHashBuilder>,
     /// The parked outgoing datagrams: the token bits -> (the dest, the data).
-    udp_out: HashMap<
-        u64,
-        (
-            libc::msghdr,
-            Box<[libc::iovec]>,
-            Box<[u8; 128]>,
-            Box<SocketAddr>,
-        ),
-        FastHashBuilder,
-    >,
+    #[allow(dead_code)] // dormant until the UDP substrate wires into Engine
+    udp_out: HashMap<u64, UdpOut, FastHashBuilder>,
     /// Slot base pointers (registered as kernel fixed buffers).
     slot_bases: Vec<*mut u8>,
     buf_size: usize,
@@ -127,7 +132,32 @@ pub struct UringEngine {
     /// Owned iovec arrays per in-flight vectored op (token bits -> iovs).
     /// Same submission-time liveness rule as the connect sockaddrs.
     vec_iovs: HashMap<u64, Box<[engine_core::IoVec]>, FastHashBuilder>,
+    /// Armed multishot-poll watches (token bits -> watched fd). Routing is
+    /// by map membership: readiness CQEs surface under the caller's token,
+    /// cancel-path CQEs are filtered here instead.
+    watches: HashMap<u64, RawFd, FastHashBuilder>,
+    /// Trailing CQEs still expected under a watch token after a cancel was
+    /// submitted: each `PollRemove` produces the canceled poll's ECANCELED
+    /// plus its own completion (2), and an fd-close auto-cancel produces 1.
+    /// `keep` marks a rearm (a live poll is armed under the same bits, so
+    /// the tracking entry survives the drain).
+    watch_cancels: HashMap<u64, WatchCancel, FastHashBuilder>,
 }
+
+/// Pending cancel-path CQE budget for one watch token.
+struct WatchCancel {
+    /// Remaining trailing CQEs to swallow.
+    left: u8,
+    /// A live poll is armed under these bits (rearm); the tracking entry
+    /// must survive the drain.
+    keep: bool,
+}
+
+/// `IORING_CQE_F_MORE` (uapi `linux/io_uring.h`): the completion is part of
+/// a multishot sequence and the op stays armed. Not exposed by `libc`
+/// 0.2.191 (the resolved dependency), so it is restated here; a libc bump
+/// is out of scope (vendored-resolved downstream).
+const IORING_CQE_F_MORE: u32 = 1 << 1;
 
 /// Owned connect address for one in-flight `Connect` SQE.
 struct ConnectAddr {
@@ -290,7 +320,22 @@ impl UringEngine {
             accepted: HashMap::with_hasher(FastHashBuilder),
             connect_addrs: HashMap::with_hasher(FastHashBuilder),
             vec_iovs: HashMap::with_hasher(FastHashBuilder),
+            watches: HashMap::with_hasher(FastHashBuilder),
+            watch_cancels: HashMap::with_hasher(FastHashBuilder),
         })
+    }
+
+    /// Real readiness watching is supported: [`Engine::watch`] arms a
+    /// multishot poll (`IORING_OP_POLL_ADD` with `MULTISHOT`), each
+    /// readiness CQE surfaces through [`Engine::poll`], and
+    /// [`Engine::unwatch`] cancels the armed poll by its user_data tag.
+    ///
+    /// The engine-core trait carries no `watch_supported` query yet (adding
+    /// one is a contract release); this inherent method is the gate callers
+    /// can probe today without a trait bump.
+    #[must_use]
+    pub fn watch_supported(&self) -> bool {
+        true
     }
 
     /// Queues an SQE (no syscall); `poll` batches the submit. Under SQPOLL
@@ -722,8 +767,84 @@ impl Engine for UringEngine {
         Ok(())
     }
 
+    fn watch(&mut self, fd: RawFd, token: Token, events: u32) -> io::Result<()> {
+        let bits = token.bits();
+        if self.watches.contains_key(&bits) {
+            // Rearm over an armed watch: cancel the outstanding multishot
+            // poll first (SQE order makes the remove precede the add), then
+            // arm the fresh poll under the same token. The two trailing
+            // cancel-path CQEs are swallowed by `poll`; the fresh watch's
+            // tracking survives the drain (`keep`).
+            let remove = io_uring::opcode::PollRemove::new(bits).build();
+            self.push(remove, token);
+            let c = self.watch_cancels.entry(bits).or_insert(WatchCancel {
+                left: 0,
+                keep: false,
+            });
+            c.left = c.left.saturating_add(2);
+            c.keep = true;
+        }
+        self.watches.insert(bits, fd);
+        // SAFETY contract for `push`: fd live until the watch is cancelled
+        // or the descriptor is removed; the multishot poll re-arms itself
+        // (every readiness CQE carries IORING_CQE_F_MORE until cancelled).
+        // The fd convention follows read/write: in direct-descriptor mode
+        // `fd` is a registered-table slot.
+        let entry = if self.direct_files {
+            io_uring::opcode::PollAdd::new(Fixed(fd as u32), events)
+                .multi(true)
+                .build()
+        } else {
+            io_uring::opcode::PollAdd::new(Fd(fd), events)
+                .multi(true)
+                .build()
+        };
+        self.push(entry, token);
+        Ok(())
+    }
+
+    fn unwatch(&mut self, _fd: RawFd, token: Token) -> io::Result<()> {
+        // Cancellation keys on the token's user_data (the fd argument is
+        // advisory; the armed poll is identified by its SQE user_data).
+        // Only an armed watch is cancelled: after a terminal CQE the
+        // tracking is already gone and a second unwatch is a no-op (mio's
+        // deregister would error ENOENT; the no-op keeps teardown
+        // idempotent).
+        let bits = token.bits();
+        if self.watches.contains_key(&bits) {
+            let remove = io_uring::opcode::PollRemove::new(bits).build();
+            self.push(remove, token);
+            let c = self.watch_cancels.entry(bits).or_insert(WatchCancel {
+                left: 0,
+                keep: false,
+            });
+            c.left = c.left.saturating_add(2);
+            c.keep = false;
+        }
+        Ok(())
+    }
+
     fn remove(&mut self, fd: RawFd) {
         self.accepted.remove(&fd);
+        // Watches on this fd: the caller closes it next (the contract is
+        // remove-before-close), and the kernel auto-cancels armed polls on
+        // file release — ONE trailing ECANCELED CQE per watch. Expect it
+        // and swallow it; no PollRemove is submitted (it would race the
+        // close).
+        let dead: Vec<u64> = self
+            .watches
+            .iter()
+            .filter(|(_, &watched)| watched == fd)
+            .map(|(&bits, _)| bits)
+            .collect();
+        for bits in dead {
+            let c = self.watch_cancels.entry(bits).or_insert(WatchCancel {
+                left: 0,
+                keep: false,
+            });
+            c.left = c.left.saturating_add(1);
+            c.keep = false;
+        }
     }
 
     fn poll(&mut self, timeout: Option<Duration>, out: &mut Vec<Cqe>) -> io::Result<()> {
@@ -824,6 +945,37 @@ impl Engine for UringEngine {
                             result: Err(io::Error::from_raw_os_error(code)),
                         }),
                     }
+                }
+            } else if self.watches.contains_key(&bits) {
+                // Multishot-poll watch. Readiness masks are always nonzero
+                // (the kernel posts the delivered event bits); a CQE with
+                // result <= 0 here is cancel-path aftermath.
+                if raw > 0 {
+                    let more = cqe.flags() & IORING_CQE_F_MORE != 0;
+                    out.push(Cqe { token, result });
+                    if !more {
+                        // Sequence over (defensive: multishot polls stay
+                        // armed until cancelled; this covers a kernel
+                        // that reports a terminal readiness instead).
+                        self.watches.remove(&bits);
+                    }
+                } else if let Some(c) = self.watch_cancels.get_mut(&bits) {
+                    // Trailing CQE of a submitted cancel (the poll's
+                    // ECANCELED and/or the PollRemove completion): swallow.
+                    c.left = c.left.saturating_sub(1);
+                    if c.left == 0 {
+                        let keep = c.keep;
+                        self.watch_cancels.remove(&bits);
+                        if !keep {
+                            self.watches.remove(&bits);
+                        }
+                    }
+                } else {
+                    // No cancel outstanding: a real poll failure (arm on a
+                    // dead descriptor, EPERM...) surfaces to the caller
+                    // like mio's register error, and the watch is dead.
+                    self.watches.remove(&bits);
+                    out.push(Cqe { token, result });
                 }
             } else {
                 out.push(Cqe { token, result });
@@ -1263,5 +1415,206 @@ mod fault_tests {
                 let _engine = UringEngine::new(64, Some(&pool), false).expect("plain ring");
             }
         }
+    }
+
+    // ------------------------------------------------------------------
+    // Real watch support: multishot-poll readiness + cancel semantics.
+    // ------------------------------------------------------------------
+
+    #[test]
+    fn watch_supported_is_true() {
+        let (_pool, engine) = test_engine();
+        assert!(engine.watch_supported());
+    }
+
+    #[test]
+    fn watch_fires_on_readiness() {
+        let (_pool, mut engine) = test_engine();
+        let (a, b) = sockpair();
+        let t = Token::new(Op::Splice, 0, 7, 0);
+        engine.watch(a, t, libc::POLLIN as u32).expect("watch");
+        // SAFETY: write to a test-owned connected descriptor.
+        unsafe { libc::write(b, "x".as_ptr().cast(), 1) };
+        let cqes = drain_until(&mut engine, |c| c.token == t && c.result.is_ok());
+        assert!(
+            cqes.iter()
+                .any(|c| c.token == t && matches!(c.result, Ok(n) if n & libc::POLLIN as u32 != 0)),
+            "readiness CQE never surfaced: {cqes:?}"
+        );
+        close(a);
+        close(b);
+    }
+
+    #[test]
+    fn watch_is_multishot_over_multiple_wakeups() {
+        let (_pool, mut engine) = test_engine();
+        let (a, b) = sockpair();
+        let t = Token::new(Op::Splice, 0, 8, 0);
+        engine.watch(a, t, libc::POLLIN as u32).expect("watch");
+        for round in 0..3 {
+            // SAFETY: write to a test-owned connected descriptor.
+            unsafe { libc::write(b, "x".as_ptr().cast(), 1) };
+            let cqes = drain_until(&mut engine, |c| c.token == t && c.result.is_ok());
+            assert!(
+                cqes.iter().any(|c| c.token == t && c.result.is_ok()),
+                "wakeup {round} never fired (multishot broken): {cqes:?}"
+            );
+            // Consume the byte so the next write is a fresh edge.
+            let mut buf = [0u8; 1];
+            // SAFETY: read from a test-owned descriptor holding 1 byte.
+            unsafe { libc::read(a, buf.as_mut_ptr().cast(), 1) };
+        }
+        // ONE armed watch, zero cancel bookkeeping after three wakeups.
+        assert!(engine.watch_cancels.is_empty(), "spurious cancel tracking");
+        assert_eq!(engine.watches.len(), 1, "watch re-armed itself");
+        close(a);
+        close(b);
+    }
+
+    #[test]
+    fn unwatch_cancels_and_filters_aftermath() {
+        let (_pool, mut engine) = test_engine();
+        let (a, b) = sockpair();
+        let t = Token::new(Op::Splice, 0, 9, 0);
+        engine.watch(a, t, libc::POLLIN as u32).expect("watch");
+        // SAFETY: write to a test-owned connected descriptor.
+        unsafe { libc::write(b, "x".as_ptr().cast(), 1) };
+        let cqes = drain_until(&mut engine, |c| c.token == t && c.result.is_ok());
+        assert!(cqes.iter().any(|c| c.token == t && c.result.is_ok()));
+        // Consume the byte: an unread edge could race the PollRemove (the
+        // kernel answers -EAGAIN and the poll then completes positively —
+        // a legitimate CQE this test must not have to tolerate).
+        let mut buf = [0u8; 1];
+        // SAFETY: read from a test-owned descriptor holding 1 byte.
+        unsafe { libc::read(a, buf.as_mut_ptr().cast(), 1) };
+        engine.unwatch(a, t).expect("unwatch");
+        // The cancel aftermath (the poll's ECANCELED + the PollRemove
+        // completion) is swallowed: nothing surfaces under the token.
+        let mut total = Vec::new();
+        for _ in 0..10 {
+            let mut out = Vec::new();
+            engine
+                .poll(Some(std::time::Duration::from_millis(50)), &mut out)
+                .expect("poll");
+            total.extend(out);
+        }
+        assert!(total.is_empty(), "cancel aftermath leaked: {total:?}");
+        assert!(
+            engine.watches.is_empty() && engine.watch_cancels.is_empty(),
+            "cancel bookkeeping not drained"
+        );
+        // Nothing armed: a further write produces no CQE.
+        // SAFETY: write to a test-owned connected descriptor.
+        unsafe { libc::write(b, "y".as_ptr().cast(), 1) };
+        let mut out = Vec::new();
+        engine
+            .poll(Some(std::time::Duration::from_millis(200)), &mut out)
+            .expect("poll quiet");
+        assert!(out.is_empty(), "watch fired after unwatch: {out:?}");
+        close(a);
+        close(b);
+    }
+
+    #[test]
+    fn rearm_replaces_armed_watch() {
+        let (_pool, mut engine) = test_engine();
+        let (a, b) = sockpair();
+        let t = Token::new(Op::Splice, 0, 10, 0);
+        engine.watch(a, t, libc::POLLIN as u32).expect("watch");
+        // SAFETY: write to a test-owned connected descriptor.
+        unsafe { libc::write(b, "x".as_ptr().cast(), 1) };
+        let cqes = drain_until(&mut engine, |c| c.token == t && c.result.is_ok());
+        assert!(cqes.iter().any(|c| c.token == t && c.result.is_ok()));
+        // Rearm over the armed watch: cancel + readd under the same token.
+        engine.watch(a, t, libc::POLLIN as u32).expect("rearm");
+        // Drain until the trailing cancel pair is consumed (the fresh
+        // poll may also fire at arm time — the fd still holds the byte —
+        // which surfaces as a readiness CQE and must not stall the drain).
+        for _ in 0..10 {
+            if engine.watch_cancels.is_empty() {
+                break;
+            }
+            let mut out = Vec::new();
+            engine
+                .poll(Some(std::time::Duration::from_millis(50)), &mut out)
+                .expect("poll");
+        }
+        assert!(
+            engine.watch_cancels.is_empty(),
+            "trailing cancel pair not drained"
+        );
+        assert_eq!(engine.watches.len(), 1, "rearm must keep one watch");
+        // The fresh watch still delivers.
+        // SAFETY: write to a test-owned connected descriptor.
+        unsafe { libc::write(b, "z".as_ptr().cast(), 1) };
+        let mut fired = 0usize;
+        for _ in 0..60 {
+            let mut out = Vec::new();
+            engine
+                .poll(Some(std::time::Duration::from_millis(50)), &mut out)
+                .expect("poll z");
+            fired += out
+                .iter()
+                .filter(|c| c.token == t && c.result.is_ok())
+                .count();
+            if fired >= 1 {
+                break;
+            }
+        }
+        assert!(fired >= 1, "rearmed watch never fired");
+        // Consume everything; then the watch must go quiet. At most ONE
+        // straggler readiness may still dispatch (an edge posted before the
+        // consumption landed): the multishot rearm must not re-fire
+        // unboundedly for past edges.
+        loop {
+            let mut buf = [0u8; 64];
+            // SAFETY: read from a test-owned descriptor.
+            let n = unsafe { libc::read(a, buf.as_mut_ptr().cast(), 64) };
+            if n <= 0 {
+                break;
+            }
+        }
+        let mut extra = 0usize;
+        for _ in 0..6 {
+            let mut out = Vec::new();
+            engine
+                .poll(Some(std::time::Duration::from_millis(50)), &mut out)
+                .expect("poll calm");
+            extra += out
+                .iter()
+                .filter(|c| c.token == t && c.result.is_ok())
+                .count();
+        }
+        assert!(
+            extra <= 1,
+            "unbounded duplicate readiness after rearm: {extra}"
+        );
+        close(a);
+        close(b);
+    }
+
+    #[test]
+    fn remove_expects_close_cancel_aftermath() {
+        let (_pool, mut engine) = test_engine();
+        let (a, b) = sockpair();
+        let t = Token::new(Op::Splice, 0, 11, 0);
+        engine.watch(a, t, libc::POLLIN as u32).expect("watch");
+        engine.remove(a);
+        close(a);
+        close(b);
+        // The fd-close auto-cancel surfaces NOTHING under the token.
+        let mut total = Vec::new();
+        for _ in 0..10 {
+            let mut out = Vec::new();
+            engine
+                .poll(Some(std::time::Duration::from_millis(50)), &mut out)
+                .expect("poll");
+            total.extend(out);
+        }
+        assert!(total.is_empty(), "remove/close aftermath leaked: {total:?}");
+        assert!(
+            engine.watches.is_empty() && engine.watch_cancels.is_empty(),
+            "close-cancel bookkeeping not drained"
+        );
     }
 }

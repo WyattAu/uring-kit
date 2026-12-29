@@ -99,6 +99,18 @@ impl MioEngine {
             .unwrap_or(std::ptr::null_mut())
     }
 
+    /// Real readiness watching is supported: [`Engine::watch`] re-registers
+    /// the descriptor with the requested interest and readiness events
+    /// surface through [`Engine::poll`] like every other completion.
+    ///
+    /// The engine-core trait carries no `watch_supported` query yet; this
+    /// inherent method mirrors [`crate::UringEngine::watch_supported`] so
+    /// callers can gate uniformly across backends.
+    #[must_use]
+    pub fn watch_supported(&self) -> bool {
+        true
+    }
+
     fn register(&self, fd: RawFd) -> io::Result<()> {
         let mut source = SourceFd(&fd);
         let interest = Interest::READABLE.add(Interest::WRITABLE);

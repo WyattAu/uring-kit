@@ -204,7 +204,7 @@ impl UdpRing {
     /// The ring must be registered (`register` succeeded).
     pub unsafe fn arm_all(&mut self) {
         // SAFETY: the descriptors follow the header (the arm-all init).
-        let bufs = unsafe { (self.ring as *mut IoBufRingRaw).add(1) as *mut IoBuf };
+        let bufs = unsafe { self.ring.add(1) as *mut IoBuf };
         for i in 0..self.entries {
             // SAFETY: the index is within the descriptor table and the slab
             // offset is within the payload region.
@@ -251,7 +251,7 @@ impl UdpRing {
             return;
         }
         // SAFETY: the descriptors follow the header.
-        let bufs = unsafe { (self.ring as *mut IoBufRingRaw).add(1) as *mut IoBuf };
+        let bufs = unsafe { self.ring.add(1) as *mut IoBuf };
         for i in 0..count {
             let idx = (self.tail as usize + i as usize) & self.mask as usize;
             // SAFETY: the index is within the descriptor table and the slab

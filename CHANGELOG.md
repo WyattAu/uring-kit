@@ -3,6 +3,28 @@
 All notable changes to this project are documented here. Format: [Keep a
 Changelog](https://keepachangelog.com/): versions follow [semver](https://semver.org).
 
+## [0.2.9] - 2026-12-29
+
+### Added
+
+- Real `Engine::watch` support on `UringEngine`: arms a multishot
+  `IORING_OP_POLL_ADD` under the caller's token; every readiness CQE
+  surfaces through `poll` (this closes the gap that forced vane's
+  body-splice pump onto its copied-relay fallback — the pump now gets its
+  readiness CQE with one armed op instead of a read per wakeup).
+- Cancellation keyed on the token's user_data: `unwatch` submits
+  `IORING_OP_POLL_REMOVE` and the trailing CQEs (the poll's ECANCELED and
+  the remove completion) are filtered — nothing surfaces under the token,
+  matching `MioEngine`'s silent deregister. Rearming over an armed watch
+  cancels the old poll first; `remove(fd)` expects the close that follows
+  and swallows the kernel's auto-cancel CQE.
+- `watch_supported()` query methods on both backends (`true`), as inherent
+  methods — the engine-core trait has no such query yet, so callers can
+  gate without a contract release.
+- Watch dispatch is direct-descriptor aware (`fd` is a registered-table
+  slot in direct mode, as with read/write). The legacy single-shot
+  `PollAdd` readiness path (`splice_pump`) is unchanged.
+
 ## [0.2.8] - 2026-12-22
 
 ### Fixed
