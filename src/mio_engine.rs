@@ -108,7 +108,13 @@ impl MioEngine {
     /// callers can gate uniformly across backends.
     #[must_use]
     pub fn watch_supported(&self) -> bool {
-        true
+        // FALSE until mio watch readiness is routed through the shared
+        // completion channel the way consumers' pumps expect (vane's
+        // body-splice pump stalled at the first-read boundary on this
+        // backend: watch registered interest but no pump-visible event
+        // fired). The mio watch drives this engine's own internal poll
+        // loop only. Consumers keep their copied-relay fallback.
+        false
     }
 
     fn register(&self, fd: RawFd) -> io::Result<()> {

@@ -84,3 +84,12 @@ Changelog](https://keepachangelog.com/): versions follow [semver](https://semver
   `missing_docs`: documented deviation from `forbid(unsafe_code)`;
   unsafe is inherent to the FFI substrate and every block carries a
   `// SAFETY:` audit), cargo-deny, cargo-vet, loom + miri CI jobs.
+
+## [0.2.10] - 2026-12-29
+### Fixed
+- `MioEngine::watch_supported()` returns `false`: the mio backend's watch
+  drives its own internal poll loop and does not emit pump-visible
+  readiness through the shared completion channel. Consumers (vane's
+  body-splice pump) stalled at the first-read boundary when the 0.2.9
+  flag advertised support. The uring backend's watch is real and
+  unchanged. mio consumers keep the copied-relay fallback.
