@@ -1,24 +1,65 @@
 {
   "data": {
-    "collected_at": "2026-12-28T05:00:42Z",
-    "commit": "2600f98",
+    "collected_at": "2026-12-29T05:00:37Z",
+    "commit": "c780aeb",
     "families": {
       "bench": {
         "data": {
-          "dir": "/home/wyatt/dev/src/github.com/WyattAu/uring-kit/target/criterion",
-          "source": "target/criterion (existing bench output)",
-          "status": "no-benches"
+          "benches": [
+            {
+              "mean_ms": 0.0008308235488673912,
+              "name": "buffer-pool-take-release",
+              "p50_ms": 0.0008253146696044759,
+              "p90_ms": 0.0008445562978781763,
+              "p95_ms": 0.0008598715351264717,
+              "p999_ms": 0.0009249612468407752,
+              "p99_ms": 0.0008752669375220807,
+              "samples": 100
+            },
+            {
+              "mean_ms": 0.0008214767377614847,
+              "name": "relay-spsc-handoff",
+              "p50_ms": 0.0008130386540462857,
+              "p90_ms": 0.0008492604497440218,
+              "p95_ms": 0.0008774831909174791,
+              "p999_ms": 0.0009175071836790456,
+              "p99_ms": 0.0009108104745857904,
+              "samples": 100
+            },
+            {
+              "mean_ms": 0.001326715670481182,
+              "name": "ring-op-roundtrip.write-read-fixed-32b",
+              "p50_ms": 0.0013202824405449086,
+              "p90_ms": 0.00134737174863388,
+              "p95_ms": 0.0013652889250692418,
+              "p999_ms": 0.0014538387555630668,
+              "p99_ms": 0.0013896816939890709,
+              "samples": 100
+            },
+            {
+              "mean_ms": 0.004824887760564804,
+              "name": "splice-pump.pipe-to-devnull-64k",
+              "p50_ms": 0.004798579420658921,
+              "p90_ms": 0.004888760647249191,
+              "p95_ms": 0.004930392770457697,
+              "p999_ms": 0.005375422330097087,
+              "p99_ms": 0.005336926729368932,
+              "samples": 100
+            }
+          ],
+          "source": "criterion samples.json (nearest-rank percentiles over per-iteration latencies)",
+          "status": "ok"
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.bench",
-        "updated_at": "2026-12-28T05:00:40Z",
+        "updated_at": "2026-12-29T05:00:35Z",
         "ver": 1
       },
       "cargo": {
         "data": {
           "crate": "uring-kit",
-          "downloads": 1575,
-          "downloads_recent": 1575,
+          "downloads": 1625,
+          "downloads_recent": 1625,
           "source": "https://crates.io/crates/uring-kit",
           "status": "ok",
           "version_local": "0.2.8",
@@ -27,26 +68,26 @@
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.cargo",
-        "updated_at": "2026-12-28T05:00:36Z",
+        "updated_at": "2026-12-29T05:00:31Z",
         "ver": 1
       },
       "ci": {
         "data": {
           "last_failure": {
-            "at": "2026-12-27T06:40:21Z",
+            "at": "2026-12-28T09:11:34Z",
             "workflow": "ci"
           },
-          "pass_rate": 0.4,
+          "pass_rate": 0.417,
           "repo": "WyattAu/uring-kit",
           "runs_completed": 60,
-          "runs_success": 24,
+          "runs_success": 25,
           "source": "https://github.com/WyattAu/uring-kit/actions",
           "status": "ok",
           "window_days": 30
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.ci",
-        "updated_at": "2026-12-28T05:00:38Z",
+        "updated_at": "2026-12-29T05:00:32Z",
         "ver": 1
       },
       "code": {
@@ -63,7 +104,7 @@
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.code",
-        "updated_at": "2026-12-28T05:00:39Z",
+        "updated_at": "2026-12-29T05:00:34Z",
         "ver": 1
       },
       "competitors": {
@@ -72,7 +113,7 @@
             {
               "crate": "uring-kit",
               "direct_deps": 7,
-              "downloads": 1575,
+              "downloads": 1625,
               "github": "WyattAu/uring-kit",
               "license": "Apache-2.0",
               "msrv": "n/a",
@@ -89,7 +130,7 @@
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.competitors",
-        "updated_at": "2026-12-28T05:00:40Z",
+        "updated_at": "2026-12-29T05:00:35Z",
         "ver": 1
       },
       "docs": {
@@ -103,13 +144,13 @@
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.docs",
-        "updated_at": "2026-12-28T05:00:40Z",
+        "updated_at": "2026-12-29T05:00:35Z",
         "ver": 1
       },
       "git": {
         "data": {
-          "commits_90d": 68,
-          "contributors": 2,
+          "commits_90d": 70,
+          "contributors": 3,
           "last_commit_age_days": 0,
           "source": "git log/shortlog/tag",
           "status": "ok",
@@ -117,7 +158,7 @@
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.git",
-        "updated_at": "2026-12-28T05:00:40Z",
+        "updated_at": "2026-12-29T05:00:35Z",
         "ver": 1
       },
       "graph": {
@@ -136,7 +177,7 @@
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.graph",
-        "updated_at": "2026-12-28T05:00:40Z",
+        "updated_at": "2026-12-29T05:00:35Z",
         "ver": 1
       },
       "platform": {
@@ -155,7 +196,7 @@
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.platform",
-        "updated_at": "2026-12-28T05:00:39Z",
+        "updated_at": "2026-12-29T05:00:34Z",
         "ver": 1
       },
       "progress": {
@@ -171,7 +212,7 @@
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.progress",
-        "updated_at": "2026-12-28T05:00:40Z",
+        "updated_at": "2026-12-29T05:00:35Z",
         "ver": 1
       },
       "secrets": {
@@ -183,7 +224,7 @@
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.secrets",
-        "updated_at": "2026-12-28T05:00:41Z",
+        "updated_at": "2026-12-29T05:00:35Z",
         "ver": 1
       },
       "security": {
@@ -195,7 +236,7 @@
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.security",
-        "updated_at": "2026-12-28T05:00:39Z",
+        "updated_at": "2026-12-29T05:00:34Z",
         "ver": 1
       },
       "size": {
@@ -205,11 +246,227 @@
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.size",
-        "updated_at": "2026-12-28T05:00:40Z",
+        "updated_at": "2026-12-29T05:00:35Z",
         "ver": 1
       }
     },
     "history": {
+      "bench.buffer-pool-take-release.p50": [
+        {
+          "ts": "2026-12-26T21:08:10Z",
+          "value": 0.0016640936292054403
+        },
+        {
+          "ts": "2026-12-27T05:01:47Z",
+          "value": 0.0016640936292054403
+        },
+        {
+          "ts": "2026-12-27T05:09:40Z",
+          "value": 0.0016640936292054403
+        },
+        {
+          "ts": "2026-12-27T05:36:22Z",
+          "value": 0.0016640936292054403
+        }
+      ],
+      "bench.buffer-pool-take-release.p95": [
+        {
+          "ts": "2026-12-26T21:08:10Z",
+          "value": 0.00191421175045427
+        },
+        {
+          "ts": "2026-12-27T05:01:47Z",
+          "value": 0.00191421175045427
+        },
+        {
+          "ts": "2026-12-27T05:09:40Z",
+          "value": 0.00191421175045427
+        },
+        {
+          "ts": "2026-12-27T05:36:22Z",
+          "value": 0.00191421175045427
+        }
+      ],
+      "bench.buffer-pool-take-release.p99": [
+        {
+          "ts": "2026-12-26T21:08:10Z",
+          "value": 0.0022303641417322833
+        },
+        {
+          "ts": "2026-12-27T05:01:47Z",
+          "value": 0.0022303641417322833
+        },
+        {
+          "ts": "2026-12-27T05:09:40Z",
+          "value": 0.0022303641417322833
+        },
+        {
+          "ts": "2026-12-27T05:36:22Z",
+          "value": 0.0022303641417322833
+        }
+      ],
+      "bench.relay-spsc-handoff.p50": [
+        {
+          "ts": "2026-12-26T21:08:10Z",
+          "value": 0.001380993723344331
+        },
+        {
+          "ts": "2026-12-27T05:01:47Z",
+          "value": 0.001380993723344331
+        },
+        {
+          "ts": "2026-12-27T05:09:40Z",
+          "value": 0.001380993723344331
+        },
+        {
+          "ts": "2026-12-27T05:36:22Z",
+          "value": 0.001380993723344331
+        }
+      ],
+      "bench.relay-spsc-handoff.p95": [
+        {
+          "ts": "2026-12-26T21:08:10Z",
+          "value": 0.0019363900012436264
+        },
+        {
+          "ts": "2026-12-27T05:01:47Z",
+          "value": 0.0019363900012436264
+        },
+        {
+          "ts": "2026-12-27T05:09:40Z",
+          "value": 0.0019363900012436264
+        },
+        {
+          "ts": "2026-12-27T05:36:22Z",
+          "value": 0.0019363900012436264
+        }
+      ],
+      "bench.relay-spsc-handoff.p99": [
+        {
+          "ts": "2026-12-26T21:08:10Z",
+          "value": 0.0021658601307189542
+        },
+        {
+          "ts": "2026-12-27T05:01:47Z",
+          "value": 0.0021658601307189542
+        },
+        {
+          "ts": "2026-12-27T05:09:40Z",
+          "value": 0.0021658601307189542
+        },
+        {
+          "ts": "2026-12-27T05:36:22Z",
+          "value": 0.0021658601307189542
+        }
+      ],
+      "bench.ring-op-roundtrip.write-read-fixed-32b.p50": [
+        {
+          "ts": "2026-12-26T21:08:10Z",
+          "value": 0.0012399232512036252
+        },
+        {
+          "ts": "2026-12-27T05:01:47Z",
+          "value": 0.0012399232512036252
+        },
+        {
+          "ts": "2026-12-27T05:09:40Z",
+          "value": 0.0012399232512036252
+        },
+        {
+          "ts": "2026-12-27T05:36:22Z",
+          "value": 0.0012399232512036252
+        }
+      ],
+      "bench.ring-op-roundtrip.write-read-fixed-32b.p95": [
+        {
+          "ts": "2026-12-26T21:08:10Z",
+          "value": 0.0017421390965732086
+        },
+        {
+          "ts": "2026-12-27T05:01:47Z",
+          "value": 0.0017421390965732086
+        },
+        {
+          "ts": "2026-12-27T05:09:40Z",
+          "value": 0.0017421390965732086
+        },
+        {
+          "ts": "2026-12-27T05:36:22Z",
+          "value": 0.0017421390965732086
+        }
+      ],
+      "bench.ring-op-roundtrip.write-read-fixed-32b.p99": [
+        {
+          "ts": "2026-12-26T21:08:10Z",
+          "value": 0.0018966569500074172
+        },
+        {
+          "ts": "2026-12-27T05:01:47Z",
+          "value": 0.0018966569500074172
+        },
+        {
+          "ts": "2026-12-27T05:09:40Z",
+          "value": 0.0018966569500074172
+        },
+        {
+          "ts": "2026-12-27T05:36:22Z",
+          "value": 0.0018966569500074172
+        }
+      ],
+      "bench.splice-pump.pipe-to-devnull-64k.p50": [
+        {
+          "ts": "2026-12-26T21:08:10Z",
+          "value": 0.007346932954545454
+        },
+        {
+          "ts": "2026-12-27T05:01:47Z",
+          "value": 0.007346932954545454
+        },
+        {
+          "ts": "2026-12-27T05:09:40Z",
+          "value": 0.007346932954545454
+        },
+        {
+          "ts": "2026-12-27T05:36:22Z",
+          "value": 0.007346932954545454
+        }
+      ],
+      "bench.splice-pump.pipe-to-devnull-64k.p95": [
+        {
+          "ts": "2026-12-26T21:08:10Z",
+          "value": 0.009659925731895225
+        },
+        {
+          "ts": "2026-12-27T05:01:47Z",
+          "value": 0.009659925731895225
+        },
+        {
+          "ts": "2026-12-27T05:09:40Z",
+          "value": 0.009659925731895225
+        },
+        {
+          "ts": "2026-12-27T05:36:22Z",
+          "value": 0.009659925731895225
+        }
+      ],
+      "bench.splice-pump.pipe-to-devnull-64k.p99": [
+        {
+          "ts": "2026-12-26T21:08:10Z",
+          "value": 0.009929330253353205
+        },
+        {
+          "ts": "2026-12-27T05:01:47Z",
+          "value": 0.009929330253353205
+        },
+        {
+          "ts": "2026-12-27T05:09:40Z",
+          "value": 0.009929330253353205
+        },
+        {
+          "ts": "2026-12-27T05:36:22Z",
+          "value": 0.009929330253353205
+        }
+      ],
       "cargo.downloads": [
         {
           "ts": "2026-12-26T13:03:10Z",
@@ -234,6 +491,10 @@
         {
           "ts": "2026-12-27T05:36:22Z",
           "value": 1540.0
+        },
+        {
+          "ts": "2026-12-28T05:00:42Z",
+          "value": 1575.0
         }
       ],
       "ci.pass_rate.30d": [
@@ -260,6 +521,10 @@
         {
           "ts": "2026-12-27T05:36:22Z",
           "value": 0.421
+        },
+        {
+          "ts": "2026-12-28T05:00:42Z",
+          "value": 0.4
         }
       ],
       "ci.runs_completed.30d": [
@@ -286,6 +551,10 @@
         {
           "ts": "2026-12-27T05:36:22Z",
           "value": 57.0
+        },
+        {
+          "ts": "2026-12-28T05:00:42Z",
+          "value": 60.0
         }
       ],
       "code.files": [
@@ -295,6 +564,10 @@
         },
         {
           "ts": "2026-12-27T05:36:22Z",
+          "value": 19.0
+        },
+        {
+          "ts": "2026-12-28T05:00:42Z",
           "value": 19.0
         }
       ],
@@ -306,6 +579,10 @@
         {
           "ts": "2026-12-27T05:36:22Z",
           "value": 4736.0
+        },
+        {
+          "ts": "2026-12-28T05:00:42Z",
+          "value": 4736.0
         }
       ],
       "code.unsafe_blocks": [
@@ -315,6 +592,10 @@
         },
         {
           "ts": "2026-12-27T05:36:22Z",
+          "value": 113.0
+        },
+        {
+          "ts": "2026-12-28T05:00:42Z",
           "value": 113.0
         }
       ],
@@ -326,6 +607,10 @@
         {
           "ts": "2026-12-27T05:36:22Z",
           "value": 218.0
+        },
+        {
+          "ts": "2026-12-28T05:00:42Z",
+          "value": 218.0
         }
       ],
       "graph.deps_direct": [
@@ -335,6 +620,10 @@
         },
         {
           "ts": "2026-12-27T05:36:22Z",
+          "value": 10.0
+        },
+        {
+          "ts": "2026-12-28T05:00:42Z",
           "value": 10.0
         }
       ],
@@ -346,6 +635,10 @@
         {
           "ts": "2026-12-27T05:36:22Z",
           "value": 1.0
+        },
+        {
+          "ts": "2026-12-28T05:00:42Z",
+          "value": 1.0
         }
       ],
       "graph.lock_packages": [
@@ -355,6 +648,10 @@
         },
         {
           "ts": "2026-12-27T05:36:22Z",
+          "value": 82.0
+        },
+        {
+          "ts": "2026-12-28T05:00:42Z",
           "value": 82.0
         }
       ],
@@ -366,6 +663,10 @@
         {
           "ts": "2026-12-27T05:36:22Z",
           "value": 0.0
+        },
+        {
+          "ts": "2026-12-28T05:00:42Z",
+          "value": 0.0
         }
       ],
       "progress.open_issues": [
@@ -376,6 +677,10 @@
         {
           "ts": "2026-12-27T05:36:22Z",
           "value": 7.0
+        },
+        {
+          "ts": "2026-12-28T05:00:42Z",
+          "value": 7.0
         }
       ],
       "progress.todo": [
@@ -385,6 +690,10 @@
         },
         {
           "ts": "2026-12-27T05:36:22Z",
+          "value": 0.0
+        },
+        {
+          "ts": "2026-12-28T05:00:42Z",
           "value": 0.0
         }
       ],
@@ -412,6 +721,10 @@
         {
           "ts": "2026-12-27T05:36:22Z",
           "value": 0.0
+        },
+        {
+          "ts": "2026-12-28T05:00:42Z",
+          "value": 0.0
         }
       ],
       "security.secrets_found": [
@@ -421,6 +734,10 @@
         },
         {
           "ts": "2026-12-27T05:36:22Z",
+          "value": 0.0
+        },
+        {
+          "ts": "2026-12-28T05:00:42Z",
           "value": 0.0
         }
       ],
@@ -448,6 +765,10 @@
         {
           "ts": "2026-12-27T05:36:22Z",
           "value": 1.0
+        },
+        {
+          "ts": "2026-12-28T05:00:42Z",
+          "value": 1.0
         }
       ]
     },
@@ -464,7 +785,7 @@
         "name": "cargo.downloads",
         "source": "https://crates.io/crates/uring-kit",
         "unit": "count",
-        "value": 1575
+        "value": 1625
       },
       {
         "label": "measured",
@@ -478,7 +799,7 @@
         "name": "ci.pass_rate.30d",
         "source": "https://github.com/WyattAu/uring-kit/actions",
         "unit": "ratio",
-        "value": 0.4
+        "value": 0.417
       },
       {
         "label": "measured",
@@ -552,6 +873,90 @@
       },
       {
         "label": "measured",
+        "name": "bench.buffer-pool-take-release.p50",
+        "source": "criterion samples.json (nearest-rank percentiles over per-iteration latencies)",
+        "unit": "millis",
+        "value": 0.0008253146696044759
+      },
+      {
+        "label": "measured",
+        "name": "bench.buffer-pool-take-release.p95",
+        "source": "criterion samples.json (nearest-rank percentiles over per-iteration latencies)",
+        "unit": "millis",
+        "value": 0.0008598715351264717
+      },
+      {
+        "label": "measured",
+        "name": "bench.buffer-pool-take-release.p99",
+        "source": "criterion samples.json (nearest-rank percentiles over per-iteration latencies)",
+        "unit": "millis",
+        "value": 0.0008752669375220807
+      },
+      {
+        "label": "measured",
+        "name": "bench.relay-spsc-handoff.p50",
+        "source": "criterion samples.json (nearest-rank percentiles over per-iteration latencies)",
+        "unit": "millis",
+        "value": 0.0008130386540462857
+      },
+      {
+        "label": "measured",
+        "name": "bench.relay-spsc-handoff.p95",
+        "source": "criterion samples.json (nearest-rank percentiles over per-iteration latencies)",
+        "unit": "millis",
+        "value": 0.0008774831909174791
+      },
+      {
+        "label": "measured",
+        "name": "bench.relay-spsc-handoff.p99",
+        "source": "criterion samples.json (nearest-rank percentiles over per-iteration latencies)",
+        "unit": "millis",
+        "value": 0.0009108104745857904
+      },
+      {
+        "label": "measured",
+        "name": "bench.ring-op-roundtrip.write-read-fixed-32b.p50",
+        "source": "criterion samples.json (nearest-rank percentiles over per-iteration latencies)",
+        "unit": "millis",
+        "value": 0.0013202824405449086
+      },
+      {
+        "label": "measured",
+        "name": "bench.ring-op-roundtrip.write-read-fixed-32b.p95",
+        "source": "criterion samples.json (nearest-rank percentiles over per-iteration latencies)",
+        "unit": "millis",
+        "value": 0.0013652889250692418
+      },
+      {
+        "label": "measured",
+        "name": "bench.ring-op-roundtrip.write-read-fixed-32b.p99",
+        "source": "criterion samples.json (nearest-rank percentiles over per-iteration latencies)",
+        "unit": "millis",
+        "value": 0.0013896816939890709
+      },
+      {
+        "label": "measured",
+        "name": "bench.splice-pump.pipe-to-devnull-64k.p50",
+        "source": "criterion samples.json (nearest-rank percentiles over per-iteration latencies)",
+        "unit": "millis",
+        "value": 0.004798579420658921
+      },
+      {
+        "label": "measured",
+        "name": "bench.splice-pump.pipe-to-devnull-64k.p95",
+        "source": "criterion samples.json (nearest-rank percentiles over per-iteration latencies)",
+        "unit": "millis",
+        "value": 0.004930392770457697
+      },
+      {
+        "label": "measured",
+        "name": "bench.splice-pump.pipe-to-devnull-64k.p99",
+        "source": "criterion samples.json (nearest-rank percentiles over per-iteration latencies)",
+        "unit": "millis",
+        "value": 0.005336926729368932
+      },
+      {
+        "label": "measured",
         "name": "progress.todo",
         "source": "source scan (raw word counts incl. tests) + GitHub open issues+PRs",
         "unit": "count",
@@ -584,6 +989,6 @@
   },
   "fmt": "estate.data",
   "kind": "estate.metrics.snapshot",
-  "updated_at": "2026-12-28T05:00:42Z",
+  "updated_at": "2026-12-29T05:00:37Z",
   "ver": 1
 }
