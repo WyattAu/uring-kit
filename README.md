@@ -40,14 +40,14 @@ works).
 <table>
 <tr><th>metric</th><th>value</th><th>Δ</th></tr>
 <tr><td>cargo.version.published</td><td>0.2.10</td><td></td></tr>
-<tr><td>downloads</td><td>1,723</td><td><sub>↑</sub></td></tr>
+<tr><td>downloads</td><td>1,758</td><td><sub>↑</sub></td></tr>
 <tr><td>crate_count</td><td>1</td><td><sub>=</sub></td></tr>
 <tr><td>ci.pass_rate.30d</td><td>36.7 %</td><td><sub>↑</sub></td></tr>
 <tr><td>ci.runs_completed.30d</td><td>60</td><td><sub>=</sub></td></tr>
 <tr><td>security.advisories.open</td><td>0</td><td><sub>=</sub></td></tr>
 <tr><td>advisories vulns</td><td>0</td><td></td></tr>
 <tr><td>advisories warnings</td><td>0</td><td></td></tr>
-<tr><td>code.lines</td><td>5,099</td><td><sub>=</sub></td></tr>
+<tr><td>code.lines</td><td>5,105</td><td><sub>=</sub></td></tr>
 <tr><td>code.files</td><td>19</td><td><sub>=</sub></td></tr>
 <tr><td>code.unsafe_blocks</td><td>122</td><td><sub>=</sub></td></tr>
 <tr><td>code.unwraps</td><td>229</td><td><sub>=</sub></td></tr>
@@ -89,7 +89,7 @@ works).
 
 | Crate | Version | Downloads | Stars | Issues | MSRV | Deps | wasm | no_std |
 |---|---|---|---|---|---|---|---|---|
-| uring-kit | 0.2.10 | 1723 | 1 | 7 | n/a | 7 | false | false |
+| uring-kit | 0.2.10 | 1758 | 1 | 7 | n/a | 7 | false | false |
 </details>
 
 ```mermaid
@@ -125,7 +125,7 @@ xychart-beta
 
 | Crate | Version | Downloads | Stars | Issues | MSRV | Deps | wasm | no_std |
 |---|---|---|---|---|---|---|---|---|
-| uring-kit | 0.2.10 | 1723 | 1 | 7 | n/a | 7 | false | false |
+| uring-kit | 0.2.10 | 1758 | 1 | 7 | n/a | 7 | false | false |
 </details>
 <!-- estate-metrics managed: end -->
 

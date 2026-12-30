@@ -1,7 +1,7 @@
 {
   "data": {
-    "collected_at": "2026-12-30T05:02:22Z",
-    "commit": "23595a9",
+    "collected_at": "2026-12-30T18:46:38Z",
+    "commit": "5d3643f",
     "families": {
       "bench": {
         "data": {
@@ -52,23 +52,23 @@
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.bench",
-        "updated_at": "2026-12-30T05:02:16Z",
+        "updated_at": "2026-12-30T18:46:35Z",
         "ver": 1
       },
       "cargo": {
         "data": {
           "crate": "uring-kit",
-          "downloads": 1723,
-          "downloads_recent": 1723,
+          "downloads": 1758,
+          "downloads_recent": 1758,
           "source": "https://crates.io/crates/uring-kit",
           "status": "ok",
-          "version_local": "0.2.9",
+          "version_local": "0.2.10",
           "version_published": "0.2.10",
           "workspace_crates": 1
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.cargo",
-        "updated_at": "2026-12-30T05:02:05Z",
+        "updated_at": "2026-12-30T18:46:31Z",
         "ver": 1
       },
       "ci": {
@@ -87,7 +87,7 @@
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.ci",
-        "updated_at": "2026-12-30T05:02:07Z",
+        "updated_at": "2026-12-30T18:46:33Z",
         "ver": 1
       },
       "code": {
@@ -95,7 +95,7 @@
           "edition": "2021",
           "features": 3,
           "files": 19,
-          "lines": 5099,
+          "lines": 5105,
           "msrv": "1.85",
           "source": "source scan + Cargo.toml",
           "status": "ok",
@@ -104,7 +104,7 @@
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.code",
-        "updated_at": "2026-12-30T05:02:15Z",
+        "updated_at": "2026-12-30T18:46:34Z",
         "ver": 1
       },
       "competitors": {
@@ -113,7 +113,7 @@
             {
               "crate": "uring-kit",
               "direct_deps": 7,
-              "downloads": 1723,
+              "downloads": 1758,
               "github": "WyattAu/uring-kit",
               "license": "Apache-2.0",
               "msrv": "n/a",
@@ -130,7 +130,7 @@
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.competitors",
-        "updated_at": "2026-12-30T05:02:16Z",
+        "updated_at": "2026-12-30T18:46:35Z",
         "ver": 1
       },
       "docs": {
@@ -144,12 +144,12 @@
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.docs",
-        "updated_at": "2026-12-30T05:02:16Z",
+        "updated_at": "2026-12-30T18:46:35Z",
         "ver": 1
       },
       "git": {
         "data": {
-          "commits_90d": 73,
+          "commits_90d": 76,
           "contributors": 3,
           "last_commit_age_days": 0,
           "source": "git log/shortlog/tag",
@@ -158,7 +158,7 @@
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.git",
-        "updated_at": "2026-12-30T05:02:16Z",
+        "updated_at": "2026-12-30T18:46:35Z",
         "ver": 1
       },
       "graph": {
@@ -177,7 +177,7 @@
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.graph",
-        "updated_at": "2026-12-30T05:02:16Z",
+        "updated_at": "2026-12-30T18:46:35Z",
         "ver": 1
       },
       "platform": {
@@ -196,7 +196,7 @@
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.platform",
-        "updated_at": "2026-12-30T05:02:15Z",
+        "updated_at": "2026-12-30T18:46:34Z",
         "ver": 1
       },
       "progress": {
@@ -204,7 +204,7 @@
           "files": 19,
           "fixme": 0,
           "hack": 0,
-          "lines": 5099,
+          "lines": 5105,
           "open_issues": 7,
           "source": "source scan (raw word counts incl. tests) + GitHub open issues+PRs",
           "status": "ok",
@@ -212,7 +212,7 @@
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.progress",
-        "updated_at": "2026-12-30T05:02:17Z",
+        "updated_at": "2026-12-30T18:46:36Z",
         "ver": 1
       },
       "secrets": {
@@ -224,7 +224,7 @@
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.secrets",
-        "updated_at": "2026-12-30T05:02:20Z",
+        "updated_at": "2026-12-30T18:46:36Z",
         "ver": 1
       },
       "security": {
@@ -238,7 +238,7 @@
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.security",
-        "updated_at": "2026-12-30T05:02:15Z",
+        "updated_at": "2026-12-30T18:46:34Z",
         "ver": 1
       },
       "size": {
@@ -248,7 +248,7 @@
         },
         "fmt": "estate.data",
         "kind": "estate.metrics.size",
-        "updated_at": "2026-12-30T05:02:16Z",
+        "updated_at": "2026-12-30T18:46:35Z",
         "ver": 1
       }
     },
@@ -899,7 +899,7 @@
         "name": "cargo.downloads",
         "source": "https://crates.io/crates/uring-kit",
         "unit": "count",
-        "value": 1723
+        "value": 1758
       },
       {
         "label": "measured",
@@ -948,7 +948,7 @@
         "name": "code.lines",
         "source": "source scan + Cargo.toml",
         "unit": "count",
-        "value": 5099
+        "value": 5105
       },
       {
         "label": "measured",
@@ -1117,6 +1117,6 @@
   },
   "fmt": "estate.data",
   "kind": "estate.metrics.snapshot",
-  "updated_at": "2026-12-30T05:02:22Z",
+  "updated_at": "2026-12-30T18:46:38Z",
   "ver": 1
 }
