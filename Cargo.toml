@@ -73,8 +73,5 @@ codegen-units = 1
 strip = true
 panic = "abort"
 
-[patch.crates-io]
-estate-engine-core = { path = "../engine-core" }
-
 [profile.test]
 overflow-checks = true
