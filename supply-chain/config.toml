@@ -17,6 +17,10 @@ url = "https://raw.githubusercontent.com/zcash/rust-ecosystem/main/supply-chain/
 version = "1.1.5"
 criteria = "safe-to-deploy"
 
+[[exemptions.alloc-kit]]
+version = "0.1.0"
+criteria = "safe-to-run"
+
 [[exemptions.anstyle]]
 version = "1.0.14"
 criteria = "safe-to-run"
@@ -69,6 +73,10 @@ criteria = "safe-to-run"
 version = "1.18.0"
 criteria = "safe-to-run"
 
+[[exemptions.estate-engine-core]]
+version = "0.1.5"
+criteria = "safe-to-deploy"
+
 [[exemptions.fastrand]]
 version = "2.5.0"
 criteria = "safe-to-run"
@@ -88,6 +96,10 @@ criteria = "safe-to-run"
 [[exemptions.half]]
 version = "2.7.1"
 criteria = "safe-to-run"
+
+[[exemptions.hash-fast]]
+version = "0.1.0"
+criteria = "safe-to-deploy"
 
 [[exemptions.io-uring]]
 version = "0.7.15"
@@ -109,6 +121,10 @@ criteria = "safe-to-deploy"
 version = "0.2.189"
 criteria = "safe-to-deploy"
 
+[[exemptions.libc]]
+version = "0.2.191"
+criteria = "safe-to-deploy"
+
 [[exemptions.linux-raw-sys]]
 version = "0.12.1"
 criteria = "safe-to-run"
@@ -123,6 +139,10 @@ criteria = "safe-to-deploy"
 
 [[exemptions.memchr]]
 version = "2.8.3"
+criteria = "safe-to-deploy"
+
+[[exemptions.mio]]
+version = "1.2.5"
 criteria = "safe-to-deploy"
 
 [[exemptions.once_cell]]
@@ -189,6 +209,10 @@ criteria = "safe-to-run"
 version = "1.0.151"
 criteria = "safe-to-run"
 
+[[exemptions.serde_json]]
+version = "1.0.157"
+criteria = "safe-to-run"
+
 [[exemptions.smallvec]]
 version = "1.16.2"
 criteria = "safe-to-deploy"
@@ -236,6 +260,10 @@ criteria = "safe-to-deploy"
 [[exemptions.walkdir]]
 version = "2.5.0"
 criteria = "safe-to-run"
+
+[[exemptions.wasi]]
+version = "0.11.1+wasi-snapshot-preview1"
+criteria = "safe-to-deploy"
 
 [[exemptions.winapi-util]]
 version = "0.1.11"
