@@ -24,10 +24,11 @@ permissions:
 
 jobs:
   quality:
-    uses: WyattAu/engineering-standards/.github/workflows/rust-kit.yml@6d9ec87f34429c954121e5895fe8691ecca83cf8
+    uses: WyattAu/engineering-standards/.github/workflows/rust-kit.yml@kit-v1
     with:
       tier: a
       all-features: true
+      budgets: true # syntax-gates tests/alloc.budget (check-budgets.py)
       loom: false # loom runs in the dedicated job below (feature-gated, vane-style)
       wasm: false # platform-declared Linux: no wasm target
       miri: false # miri runs in the dedicated job below (FFI tests excluded)

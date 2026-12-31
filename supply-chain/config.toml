@@ -13,9 +13,16 @@ url = "https://raw.githubusercontent.com/mozilla/supply-chain/main/audits.toml"
 [imports.zcash]
 url = "https://raw.githubusercontent.com/zcash/rust-ecosystem/main/supply-chain/audits.toml"
 
+[policy.uring-kit]
+audit-as-crates-io = true
+
 [[exemptions.aho-corasick]]
 version = "1.1.5"
 criteria = "safe-to-deploy"
+
+[[exemptions.alloc-kit]]
+version = "0.1.0"
+criteria = "safe-to-run"
 
 [[exemptions.anstyle]]
 version = "1.0.14"
@@ -69,6 +76,10 @@ criteria = "safe-to-run"
 version = "1.18.0"
 criteria = "safe-to-run"
 
+[[exemptions.estate-engine-core]]
+version = "0.1.5"
+criteria = "safe-to-deploy"
+
 [[exemptions.fastrand]]
 version = "2.5.0"
 criteria = "safe-to-run"
@@ -89,6 +100,10 @@ criteria = "safe-to-run"
 version = "2.7.1"
 criteria = "safe-to-run"
 
+[[exemptions.hash-fast]]
+version = "0.1.0"
+criteria = "safe-to-deploy"
+
 [[exemptions.io-uring]]
 version = "0.7.15"
 criteria = "safe-to-deploy"
@@ -106,7 +121,7 @@ version = "1.5.1"
 criteria = "safe-to-deploy"
 
 [[exemptions.libc]]
-version = "0.2.189"
+version = "0.2.191"
 criteria = "safe-to-deploy"
 
 [[exemptions.linux-raw-sys]]
@@ -125,12 +140,16 @@ criteria = "safe-to-deploy"
 version = "2.8.3"
 criteria = "safe-to-deploy"
 
+[[exemptions.mio]]
+version = "1.2.5"
+criteria = "safe-to-deploy"
+
 [[exemptions.once_cell]]
 version = "1.21.4"
 criteria = "safe-to-deploy"
 
 [[exemptions.pin-project-lite]]
-version = "0.2.17"
+version = "0.2.19"
 criteria = "safe-to-deploy"
 
 [[exemptions.proc-macro2]]
@@ -174,19 +193,19 @@ version = "1.0.1"
 criteria = "safe-to-deploy"
 
 [[exemptions.serde]]
-version = "1.0.229"
+version = "1.0.230"
 criteria = "safe-to-run"
 
 [[exemptions.serde_core]]
-version = "1.0.229"
+version = "1.0.230"
 criteria = "safe-to-run"
 
 [[exemptions.serde_derive]]
-version = "1.0.229"
+version = "1.0.230"
 criteria = "safe-to-run"
 
 [[exemptions.serde_json]]
-version = "1.0.151"
+version = "1.0.157"
 criteria = "safe-to-run"
 
 [[exemptions.smallvec]]
@@ -236,6 +255,10 @@ criteria = "safe-to-deploy"
 [[exemptions.walkdir]]
 version = "2.5.0"
 criteria = "safe-to-run"
+
+[[exemptions.wasi]]
+version = "0.11.1+wasi-snapshot-preview1"
+criteria = "safe-to-deploy"
 
 [[exemptions.winapi-util]]
 version = "0.1.11"

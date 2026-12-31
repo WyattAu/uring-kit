@@ -1,4 +1,8 @@
 
 # cargo-vet audits file
 
-[audits]
+[[audits.uring-kit]]
+who = "WyattAu <wyatt_au@protonmail.com>"
+criteria = "safe-to-deploy"
+version = "0.2.10"
+notes = "Self-audit of the estate-published crate (workspace source of truth; a11y-kit convention)."
