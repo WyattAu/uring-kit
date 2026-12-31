@@ -86,7 +86,9 @@ Changelog](https://keepachangelog.com/): versions follow [semver](https://semver
   `// SAFETY:` audit), cargo-deny, cargo-vet, loom + miri CI jobs.
 
 ## [0.2.10] - 2026-12-29
+
 ### Fixed
+
 - `MioEngine::watch_supported()` returns `false`: the mio backend's watch
   drives its own internal poll loop and does not emit pump-visible
   readiness through the shared completion channel. Consumers (vane's
